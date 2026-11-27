@@ -8,24 +8,43 @@
   :root {
     --bg: #121214; --surface: #1c1c21; --border: #2e2e36;
     --text: #e4e4e7; --muted: #9ca3af; --accent: #f59e0b; --accent-hover: #d97706;
-    --blue: #3b82f6; --green: #10b981; --red: #ef4444;
+    --blue: #3b82f6; --green: #10b981; --red: #ef4444; --purple: #a855f7;
   }
   * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
   body { background: var(--bg); color: var(--text); margin: 0; padding: 18px 22px; line-height: 1.5; user-select: none; }
-  .container { max-width: 1480px; margin: 0 auto; display: grid; gap: 16px; }
-  h1 { margin: 0; font-size: 21px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-  h1 .title-left { display: flex; align-items: center; gap: 10px; }
-  h1 span { color: var(--accent); }
+  .container { max-width: 1520px; margin: 0 auto; display: grid; gap: 16px; }
+  h1 { margin: 0; font-size: 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  h1 .title-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  h1 span.accent { color: var(--accent); }
   .header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .save-indicator { font-size: 12px; font-weight: 500; color: var(--muted); font-family: monospace; }
+
+  .mode-switch {
+    display: inline-flex; background: #141417; border: 1px solid var(--border);
+    border-radius: 10px; padding: 3px; gap: 4px;
+  }
+  .mode-btn {
+    border: none; background: transparent; color: var(--muted); padding: 6px 13px;
+    border-radius: 7px; font-size: 13px; font-weight: 700; cursor: pointer; transition: all 0.15s;
+  }
+  .mode-btn.active-massage { background: rgba(168, 85, 247, 0.22); color: #e9d5ff; border: 1px solid rgba(168, 85, 247, 0.45); }
+  .mode-btn.active-fitness { background: rgba(16, 185, 129, 0.22); color: #a7f3d0; border: 1px solid rgba(16, 185, 129, 0.45); }
+
+  .status-pill {
+    font-size: 12px; font-weight: 600; font-family: monospace;
+    padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border);
+    background: #141417; color: var(--muted); transition: all 0.2s;
+  }
+  .status-pill.ok { color: #6ee7b7; border-color: rgba(16, 185, 129, 0.4); background: rgba(16, 185, 129, 0.1); }
+  .status-pill.busy { color: #93c5fd; border-color: rgba(59, 130, 246, 0.4); background: rgba(59, 130, 246, 0.12); }
+  .status-pill.err { color: #fca5a5; border-color: rgba(239, 68, 68, 0.45); background: rgba(239, 68, 68, 0.12); }
 
   .workspace-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.45fr) minmax(380px, 1fr);
+    grid-template-columns: minmax(0, 1.38fr) minmax(420px, 1fr);
     gap: 18px;
     align-items: start;
   }
-  @media (max-width: 1080px) {
+  @media (max-width: 1120px) {
     .workspace-grid { grid-template-columns: 1fr; }
   }
 
@@ -36,7 +55,7 @@
   .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
   @media (max-width: 760px) { .grid-2, .grid-3, .url-row { grid-template-columns: 1fr; flex-direction: column; } }
-  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 5px; }
+  label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 5px; }
   input[type="text"], input[type="password"], select, textarea {
     width: 100%; background: #141417; border: 1px solid var(--border); color: var(--text);
     padding: 8px 11px; border-radius: 8px; font-size: 13.5px; outline: none; user-select: text;
@@ -50,18 +69,13 @@
   }
   .player-wrap iframe { width: 100%; height: 100%; border: 0; }
 
-  /* Fixed recording bar below player */
   .controls-bar {
     display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
     margin-top: 12px; background: #141417; border: 1px solid var(--border);
     border-radius: 10px; padding: 9px 12px;
   }
   .controls-group { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-
-  /* Fixed width so Start/Stop never jumps horizontally */
-  .btn-record-fixed {
-    width: 210px; justify-content: center;
-  }
+  .btn-record-fixed { width: 210px; justify-content: center; }
 
   .btn {
     background: var(--accent); color: #111; border: none; padding: 8px 14px;
@@ -80,24 +94,15 @@
   .btn-rec-active { background: var(--red); color: #fff; box-shadow: 0 0 14px rgba(239, 68, 68, 0.45); }
   .btn-rec-active:hover:not(:disabled) { background: #dc2626; }
 
-  /* Large tactile navigation buttons for hands-free/table work */
-  .nav-big-row {
-    display: grid; grid-template-columns: 1fr 1.35fr; gap: 10px; width: 100%;
-  }
-  .btn-nav-big {
-    padding: 15px 14px; font-size: 16px; border-radius: 10px;
-    justify-content: center; font-weight: 700;
-  }
-  .btn-next-big {
-    background: var(--accent); color: #111; border: none;
-  }
+  .nav-big-row { display: grid; grid-template-columns: 1fr 1.35fr; gap: 10px; width: 100%; }
+  .btn-nav-big { padding: 14px; font-size: 15.5px; border-radius: 10px; justify-content: center; font-weight: 700; }
+  .btn-next-big { background: var(--accent); color: #111; border: none; }
   .btn-next-big:hover:not(:disabled) { background: var(--accent-hover); }
 
   .btn-sm { padding: 4px 8px; font-size: 12px; border-radius: 6px; }
   .btn-danger { background: rgba(239,68,68,0.15); color: var(--red); border: 1px solid rgba(239,68,68,0.3); }
   .btn-danger:hover:not(:disabled) { background: rgba(239,68,68,0.25); }
 
-  /* Timeline: displays ONLY the currently selected clip */
   .timeline-box {
     margin-top: 12px; background: #141417; border: 1px solid var(--border);
     border-radius: 10px; padding: 12px 14px; transition: opacity 0.15s;
@@ -126,29 +131,16 @@
     position: absolute; top: -4px; bottom: -4px; width: 2px; background: #fff;
     box-shadow: 0 0 6px #fff; pointer-events: none; z-index: 5;
   }
-
-  /* Razor-thin visual handles (2.5px) with wide 14px invisible grab hitbox */
   .handle {
     position: absolute; top: -6px; bottom: -6px; width: 14px; margin-left: -7px;
     background: transparent; cursor: ew-resize; z-index: 10;
     display: flex; align-items: center; justify-content: center;
   }
-  .handle::before {
-    content: ""; width: 2.5px; height: 100%; border-radius: 2px; transition: width 0.08s, box-shadow 0.08s;
-  }
-  .handle-start::before {
-    background: var(--blue);
-    box-shadow: 0 0 6px rgba(59, 130, 246, 0.8);
-  }
-  .handle-end::before {
-    background: var(--red);
-    box-shadow: 0 0 6px rgba(239, 68, 68, 0.8);
-  }
-  .handle:hover::before, .handle.dragging::before {
-    width: 4px;
-  }
+  .handle::before { content: ""; width: 2.5px; height: 100%; border-radius: 2px; transition: width 0.08s; }
+  .handle-start::before { background: var(--blue); box-shadow: 0 0 6px rgba(59, 130, 246, 0.8); }
+  .handle-end::before { background: var(--red); box-shadow: 0 0 6px rgba(239, 68, 68, 0.8); }
+  .handle:hover::before, .handle.dragging::before { width: 4px; }
 
-  /* Always-present nudge bar (disabled via opacity/pointer-events when inactive) */
   .nudge-bar {
     display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
     gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);
@@ -156,15 +148,23 @@
   .nudge-group { display: flex; align-items: center; gap: 4px; font-size: 12px; }
   .nudge-label { font-family: monospace; font-weight: 600; min-width: 72px; text-align: center; }
 
-  .clips-header {
-    display: flex; justify-content: space-between; align-items: flex-start; flex-direction: column;
-    gap: 10px; margin-bottom: 12px;
+  .clips-header { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+  .clips-toolbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; width: 100%; }
+
+  .naming-grid {
+    display: grid; grid-template-columns: 1.2fr 1fr; gap: 10px;
+    background: #141417; border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 12px; margin-bottom: 10px;
   }
-  .clips-toolbar {
-    display: flex; flex-wrap: wrap; gap: 6px; align-items: center; width: 100%;
+  .author-input-row { display: flex; gap: 5px; align-items: center; }
+  .path-preview {
+    grid-column: 1 / -1; font-family: monospace; font-size: 11.5px;
+    color: var(--muted); background: #1c1c21; padding: 5px 8px; border-radius: 6px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
+
   .seg-list {
-    display: flex; flex-direction: column; gap: 7px;
+    display: flex; flex-direction: column; gap: 8px;
     min-height: 120px; max-height: 540px; overflow-y: auto; padding-right: 2px;
   }
   .seg-empty-placeholder {
@@ -172,31 +172,35 @@
     border: 1px dashed var(--border); border-radius: 8px;
   }
   .seg-item {
-    display: flex; align-items: center; gap: 7px; background: #141417;
-    padding: 7px 9px; border-radius: 8px; border: 1px solid var(--border); cursor: pointer;
+    display: flex; flex-direction: column; gap: 5px; background: #141417;
+    padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); cursor: pointer;
   }
   .seg-item.selected { border-color: var(--accent); background: rgba(245, 158, 11, 0.09); }
-  .seg-badge { font-family: monospace; font-size: 11.5px; color: var(--accent); white-space: nowrap; }
-  .name-input { flex: 1; min-width: 100px; padding: 4px 7px !important; font-size: 12.5px !important; }
-  .checkbox-row { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13.5px; color: var(--text); margin-top: 8px; }
+  .seg-top-row { display: flex; align-items: center; gap: 6px; width: 100%; }
+  .seg-badge { font-family: monospace; font-size: 11.5px; color: var(--accent); white-space: nowrap; font-weight: 600; }
+  .tag-input { width: 125px !important; padding: 4px 7px !important; font-size: 12.5px !important; }
+  .comment-input { flex: 1; min-width: 90px; padding: 4px 7px !important; font-size: 12.5px !important; }
+  .seg-filename-preview {
+    font-family: monospace; font-size: 11px; color: #9ca3af;
+    padding-left: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .seg-item.selected .seg-filename-preview { color: #fcd34d; }
+
+  .checkbox-row { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; color: var(--text); margin-top: 6px; }
   .checkbox-row input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
   .pill-check {
-    display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13.5px; font-weight: 600;
-    background: #141417; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border); margin: 0;
+    display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12.5px; font-weight: 600;
+    background: #141417; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); margin: 0;
   }
-  .pill-check input { width: 15px; height: 15px; accent-color: var(--green); cursor: pointer; }
+  .pill-check input { width: 14px; height: 14px; accent-color: var(--green); cursor: pointer; }
   .pill-check.disabled-pill { opacity: 0.4; pointer-events: none; }
 
   .export-toggle-wrap { display: flex; justify-content: flex-end; }
   .export-drawer { display: none; flex-direction: column; gap: 18px; }
   .export-drawer.open { display: flex; }
 
-  .cloud-box {
-    margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border);
-  }
-  .cloud-actions {
-    display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px;
-  }
+  .cloud-box { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+  .cloud-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
 
   textarea.code-box {
     font-family: 'JetBrains Mono', Consolas, monospace; font-size: 12.5px;
@@ -209,19 +213,25 @@
 <body>
 <div class="container">
   <h1>
-    <span class="title-left">✂️ <span>YouTube</span> Visual Cutter → yt-dlp & FFmpeg</span>
+    <span class="title-left">
+      <span>✂️ <span class="accent">YouTube</span> Visual Cutter</span>
+      <span class="mode-switch" title="Переключение справочников авторов и тегов">
+        <button type="button" class="mode-btn active-massage" id="btnModeMassage" onclick="setDomain('massage')">💆 Массаж</button>
+        <button type="button" class="mode-btn" id="btnModeFitness" onclick="setDomain('fitness')">🏋️ Фитнес</button>
+      </span>
+    </span>
     <span class="header-right">
-      <span class="save-indicator" id="saveIndicator">Хранилище: готово</span>
+      <span class="status-pill" id="saveIndicator">Хранилище: готово</span>
     </span>
   </h1>
 
-  <!-- Основной двухколоночный экран: слева видео и шкала, справа список клипов -->
+  <datalist id="authorsDatalist"></datalist>
+  <datalist id="tagsDatalist"></datalist>
+
   <div class="workspace-grid">
-    <!-- Левая колонка -->
     <div class="card">
       <div class="card-title" style="margin-bottom:10px;">1. Видео, запись и подгонка текущего клипа</div>
 
-      <!-- Быстрый выпадающий список сохранённых видео -->
       <div class="recent-row">
         <select id="recentVideosSelect" onchange="openRecentVideo(this.value)" title="Быстро открыть ранее сохранённое видео">
           <option value="">— Сохранённые видео (0) —</option>
@@ -243,7 +253,6 @@
                 allowfullscreen></iframe>
       </div>
 
-      <!-- Зона записи: неподвижная кнопка Старт/Стоп + скорость плеера -->
       <div class="controls-bar">
         <div class="controls-group">
           <button type="button" class="btn btn-green btn-record-fixed" id="btnRecordToggle" onclick="toggleRecord()" disabled>
@@ -260,7 +269,6 @@
         </div>
       </div>
 
-      <!-- Шкала: всегда на месте, отображает ТОЛЬКО текущий выбранный клип -->
       <div class="timeline-box disabled-box" id="timelineBox">
         <div class="timeline-header">
           <span>Время: <b id="curTimeLabel" style="color:#fff;">00:00:00.00</b></span>
@@ -276,7 +284,6 @@
           <div class="handle handle-end" id="handleEnd" style="display:none;" title="Конец клипа (красный)"></div>
         </div>
 
-        <!-- Микро-подгонка: всегда занимает своё место, кнопки блокируются через disabled -->
         <div class="nudge-bar" id="nudgeBar">
           <div class="nudge-group">
             <span style="color:var(--blue); font-weight:600;">[ Начало:</span>
@@ -299,12 +306,10 @@
       </div>
     </div>
 
-    <!-- Правая колонка: список клипов, навигация, зацикливание и сохранение разметки -->
     <div class="card" id="segmentsCard">
       <div class="clips-header">
-        <div class="card-title">2. Записанные клипы и просмотр</div>
+        <div class="card-title">2. Папки, именование файлов и клипы</div>
 
-        <!-- Крупные кнопки навигации под работу у стола -->
         <div class="nav-big-row">
           <button type="button" class="btn btn-secondary btn-nav-big" id="btnPrevClip" onclick="selectRelativeClip(-1)" title="Предыдущий клип (Backspace или P)" disabled>
             ⏮ Пред. (<kbd>Backspace</kbd>)
@@ -319,23 +324,37 @@
             <input type="checkbox" id="loopCheck" onchange="onLoopToggle()" disabled>
             🔁 Круг (<kbd>=</kbd>)
           </label>
+          <label class="pill-check" id="timingPill" title="Включать тайминг начала и конца в имя файла">
+            <input type="checkbox" id="includeTiming" onchange="onNamingSettingChange()">
+            ⏱ Записать с таймингом
+          </label>
           <button type="button" class="btn btn-secondary btn-sm" id="btnExportJson" onclick="exportProjectJson()" title="Скачать разметку в JSON-файл" disabled>
             💾 JSON
           </button>
           <button type="button" class="btn btn-secondary btn-sm" onclick="triggerImportJson()" title="Загрузить разметку из JSON-файла">
             📂 JSON
           </button>
-          <button type="button" class="btn btn-blue btn-sm" id="btnQuickCloudPush" onclick="pushAllToCloud()" title="Отправить все проекты в облако JSONBin" style="display:none;">
-            ☁️ В облако
+          <button type="button" class="btn btn-blue btn-sm" id="btnQuickCloudPush" onclick="pushAllToCloud(false)" title="Отправить все данные в облако JSONBin" style="display:none;">
+            ☁️ Синхр.
           </button>
           <input type="file" id="jsonFileInput" accept=".json,application/json" style="display:none;" onchange="importProjectJson(event)">
           <button type="button" class="btn btn-danger btn-sm" id="btnClearAll" onclick="clearAllSegments()" disabled>✕ Все</button>
         </div>
       </div>
 
-      <div style="margin-bottom: 10px;">
-        <label>Имя папки для сохранения:</label>
-        <input type="text" id="folderName" placeholder="Автоматически подтянется из названия видео..." oninput="onFolderNameInput()" disabled>
+      <div class="naming-grid">
+        <div>
+          <label>Автор / Коуч (главная папка и префикс):</label>
+          <div class="author-input-row">
+            <input type="text" id="authorInput" list="authorsDatalist" placeholder="Например: edr" oninput="onAuthorInput()" disabled>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnSaveAuthor" onclick="addCurrentAuthorToDict()" title="Сохранить автора в постоянный список" disabled>+</button>
+          </div>
+        </div>
+        <div>
+          <label>Подпапка (YouTube ID):</label>
+          <input type="text" id="subfolderInput" placeholder="ID ролика" oninput="onNamingSettingChange()" disabled>
+        </div>
+        <div class="path-preview" id="pathPreview">Путь: D:\YouTube_Clips\...</div>
       </div>
 
       <div id="segmentsList" class="seg-list">
@@ -344,14 +363,12 @@
     </div>
   </div>
 
-  <!-- Кнопка открытия параметров скачивания и скрипта (используется в самом конце) -->
   <div class="export-toggle-wrap">
     <button type="button" class="btn btn-secondary" id="btnToggleExport" onclick="toggleExportDrawer()">
-      ⚙️ Параметры, облако и скрипт для скачивания
+      ⚙️ Параметры, облако JSONBin и скрипт для скачивания
     </button>
   </div>
 
-  <!-- 3 & 4. Скрытый блок скачивания, облачной синхронизации и PowerShell-скрипта -->
   <div class="export-drawer" id="exportDrawer">
     <div class="card">
       <div class="card-title" style="margin-bottom:12px;">3. Параметры скачивания и нарезки (yt-dlp + FFmpeg)</div>
@@ -396,13 +413,12 @@
         <label class="checkbox-row"><input type="checkbox" id="deleteFull"> Удалить исходник _full после нарезки</label>
       </div>
 
-      <!-- Опциональная облачная синхронизация через JSONBin.io -->
       <div class="cloud-box">
-        <div class="card-title" style="margin-bottom:10px;">Облачная синхронизация разметки (JSONBin.io — опционально)</div>
+        <div class="card-title" style="margin-bottom:10px;">Облачная синхронизация (JSONBin.io — автозагрузка при старте и автосохранение)</div>
         <div class="grid-2">
           <div>
             <label>JSONBin BIN ID:</label>
-            <input type="text" id="jsonbinId" placeholder="Например: 67d9a1b2e41b4d34e4...">
+            <input type="text" id="jsonbinId" placeholder="Например: 6b09d1403957a11c13b7b774">
           </div>
           <div>
             <label>JSONBin X-Master-Key:</label>
@@ -410,10 +426,10 @@
           </div>
         </div>
         <div class="cloud-actions">
-          <button type="button" class="btn btn-blue btn-sm" onclick="pullAllFromCloud()">☁️ Загрузить проекты из облака</button>
-          <button type="button" class="btn btn-blue btn-sm" onclick="pushAllToCloud()">☁️ Сохранить все проекты в облако</button>
+          <button type="button" class="btn btn-blue btn-sm" onclick="pullAllFromCloud(false)">☁️ Загрузить из облака</button>
+          <button type="button" class="btn btn-blue btn-sm" onclick="pushAllToCloud(false)">☁️ Сохранить в облако сейчас</button>
           <label class="checkbox-row" style="margin-top:0; margin-left:6px;">
-            <input type="checkbox" id="cloudAutoSync"> Авто-отправка в облако при изменениях
+            <input type="checkbox" id="cloudAutoPush" checked> Авто-отправка в облако при изменениях
           </label>
         </div>
       </div>
@@ -431,7 +447,22 @@
 
 <script>
   const RECENT_INDEX_KEY = 'yt_cutter_recent_vids';
-  const PREFS_KEY = 'yt_slider_cutter_prefs';
+  const PREFS_KEY = 'yt_slider_cutter_prefs_v2';
+  const DICTS_KEY = 'yt_cutter_dictionaries_v1';
+
+  const DEFAULT_DICTS = {
+    massage: {
+      authors: ['edr', 'rehab', 'physio'],
+      tags: ['shvz', 'upperback', 'lowback', 'isg', 'neck', 'legs', 'arms', 'trigger', 'stretch']
+    },
+    fitness: {
+      authors: ['coach', 'mobility', 'calisthenics'],
+      tags: ['squat', 'hinge', 'core', 'mobility', 'stretch', 'shoulders', 'push', 'pull', 'warmup']
+    }
+  };
+
+  let dictionaries = loadDictionaries();
+  let currentDomain = 'massage';
 
   let currentVideoId = '';
   let currentVideoTitle = '';
@@ -442,24 +473,84 @@
   let segments = [];
   let selectedIdx = -1;
 
-  // Recording state
   let isRecording = false;
   let recordStartTime = 0;
-
-  // Playback state
   let isPlayingClip = false;
-  let draggingHandle = null; // 'start' | 'end' | 'scrub'
+  let draggingHandle = null;
   let cloudSaveTimer = null;
+
+  function setStatus(text, type = '') {
+    const el = document.getElementById('saveIndicator');
+    el.textContent = text;
+    el.className = 'status-pill' + (type ? ' ' + type : '');
+  }
+
+  function loadDictionaries() {
+    try {
+      const raw = localStorage.getItem(DICTS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          massage: {
+            authors: Array.isArray(parsed?.massage?.authors) ? parsed.massage.authors : [...DEFAULT_DICTS.massage.authors],
+            tags: Array.isArray(parsed?.massage?.tags) ? parsed.massage.tags : [...DEFAULT_DICTS.massage.tags]
+          },
+          fitness: {
+            authors: Array.isArray(parsed?.fitness?.authors) ? parsed.fitness.authors : [...DEFAULT_DICTS.fitness.authors],
+            tags: Array.isArray(parsed?.fitness?.tags) ? parsed.fitness.tags : [...DEFAULT_DICTS.fitness.tags]
+          }
+        };
+      }
+    } catch (e) {}
+    return JSON.parse(JSON.stringify(DEFAULT_DICTS));
+  }
+
+  function saveDictionaries() {
+    try {
+      localStorage.setItem(DICTS_KEY, JSON.stringify(dictionaries));
+    } catch (e) {}
+  }
+
+  function renderDomainDatalists() {
+    const dict = dictionaries[currentDomain] || DEFAULT_DICTS[currentDomain];
+    const aList = document.getElementById('authorsDatalist');
+    const tList = document.getElementById('tagsDatalist');
+
+    aList.innerHTML = '';
+    dict.authors.forEach(a => {
+      const opt = document.createElement('option');
+      opt.value = a;
+      aList.appendChild(opt);
+    });
+
+    tList.innerHTML = '';
+    dict.tags.forEach(t => {
+      const opt = document.createElement('option');
+      opt.value = t;
+      tList.appendChild(opt);
+    });
+  }
+
+  function setDomain(domain, skipSave = false) {
+    currentDomain = (domain === 'fitness') ? 'fitness' : 'massage';
+    document.getElementById('btnModeMassage').className = 'mode-btn' + (currentDomain === 'massage' ? ' active-massage' : '');
+    document.getElementById('btnModeFitness').className = 'mode-btn' + (currentDomain === 'fitness' ? ' active-fitness' : '');
+    renderDomainDatalists();
+    if (!skipSave) {
+      savePrefs();
+      if (currentVideoId) saveProjectAuto();
+    }
+  }
+
+  function sanitizeToken(str) {
+    return (str || '').replace(/[\\/:*?"<>|]/g, '_').replace(/\s+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').trim();
+  }
 
   function extractVideoId(url) {
     if (!url) return '';
     const reg = /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|v\/)|youtu\.be\/|loopingtube\.com\/)([a-zA-Z0-9_-]{11})/;
     const m = url.match(reg);
     return m ? m[1] : (url.trim().length === 11 ? url.trim() : '');
-  }
-
-  function sanitizeName(str) {
-    return (str || '').replace(/[\\/:*?"<>|]/g, '_').replace(/\s+/g, ' ').trim();
   }
 
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
@@ -482,14 +573,90 @@
     return `${pad(m)}:${sec}`;
   }
 
+  function fmtFileTiming(t) {
+    if (isNaN(t) || t < 0) t = 0;
+    const h = Math.floor(t / 3600);
+    const rem = t - h * 3600;
+    const m = Math.floor(rem / 60);
+    const s = Math.floor(rem - m * 60);
+    return h > 0 ? `${pad(h)}.${pad(m)}.${pad(s)}` : `${pad(m)}.${pad(s)}`;
+  }
+
+  function buildClipFilename(seg, idx) {
+    const author = sanitizeToken(document.getElementById('authorInput').value) || 'misc';
+    const sub = sanitizeToken(document.getElementById('subfolderInput').value) || currentVideoId || 'video';
+    const num = pad(idx + 1);
+    const includeTiming = document.getElementById('includeTiming').checked;
+    const tag = sanitizeToken(seg.tag || '');
+    const comment = sanitizeToken(seg.comment || seg.name || '');
+
+    const parts = [author, sub, num];
+    if (includeTiming) {
+      parts.push(`${fmtFileTiming(seg.start)}-${fmtFileTiming(seg.end)}`);
+    }
+    if (tag) parts.push(tag);
+    if (comment) parts.push(comment);
+
+    return parts.join('-') + '.mp4';
+  }
+
+  function updatePathPreview() {
+    const baseDir = document.getElementById('baseDir').value.trim() || 'D:\\YouTube_Clips';
+    const author = sanitizeToken(document.getElementById('authorInput').value) || '<автор>';
+    const sub = sanitizeToken(document.getElementById('subfolderInput').value) || currentVideoId || '<videoId>';
+    document.getElementById('pathPreview').textContent = `Папка: ${baseDir}\\${author}\\${sub}\\`;
+  }
+
+  function addCurrentAuthorToDict() {
+    const val = sanitizeToken(document.getElementById('authorInput').value);
+    if (!val) return;
+    const list = dictionaries[currentDomain].authors;
+    if (!list.includes(val)) {
+      list.unshift(val);
+      saveDictionaries();
+      renderDomainDatalists();
+      saveProjectAuto();
+    }
+    setStatus(`Автор «${val}» добавлен в список`, 'ok');
+  }
+
+  function maybeLearnTag(tagVal) {
+    const clean = sanitizeToken(tagVal);
+    if (!clean || clean.length < 2) return;
+    const list = dictionaries[currentDomain].tags;
+    if (!list.includes(clean)) {
+      list.push(clean);
+      saveDictionaries();
+      renderDomainDatalists();
+    }
+  }
+
+  function onAuthorInput() {
+    updatePathPreview();
+    saveProjectAuto();
+    renderFilenamesOnly();
+    generateScript();
+  }
+
+  function onNamingSettingChange() {
+    savePrefs();
+    updatePathPreview();
+    saveProjectAuto();
+    renderFilenamesOnly();
+    generateScript();
+  }
+
+  function renderFilenamesOnly() {
+    segments.forEach((seg, idx) => {
+      const el = document.getElementById('segFile_' + idx);
+      if (el) el.textContent = buildClipFilename(seg, idx);
+    });
+  }
+
   function ytCommand(func, args = []) {
     const frame = document.getElementById('ytFrame');
     if (!frame || !frame.contentWindow) return;
-    frame.contentWindow.postMessage(JSON.stringify({
-      event: 'command',
-      func: func,
-      args: args
-    }), '*');
+    frame.contentWindow.postMessage(JSON.stringify({ event: 'command', func: func, args: args }), '*');
   }
 
   function seekPlayer(sec, shouldPause = false) {
@@ -568,7 +735,7 @@
 
   function promptManualDuration() {
     if (!currentVideoId) return;
-    const val = prompt('Введите общую длительность видео в секундах (например, 300 для 5 минут):', Math.round(duration));
+    const val = prompt('Введите общую длительность видео в секундах:', Math.round(duration));
     const num = parseFloat(val);
     if (num && num > 0) {
       duration = num;
@@ -601,7 +768,9 @@
     document.getElementById('loopPill').classList.remove('disabled-pill');
     document.getElementById('loopCheck').disabled = false;
     document.getElementById('previewRate').disabled = false;
-    document.getElementById('folderName').disabled = false;
+    document.getElementById('authorInput').disabled = false;
+    document.getElementById('btnSaveAuthor').disabled = false;
+    document.getElementById('subfolderInput').disabled = false;
   }
 
   function getRecentIndex() {
@@ -622,7 +791,7 @@
       clipCount: clipCount || 0,
       updatedAt: new Date().toISOString()
     });
-    list = list.slice(0, 50);
+    list = list.slice(0, 60);
     try {
       localStorage.setItem(RECENT_INDEX_KEY, JSON.stringify(list));
     } catch (e) {}
@@ -663,20 +832,37 @@
     localStorage.setItem(RECENT_INDEX_KEY, JSON.stringify(list));
     localStorage.removeItem('yt_cutter_project_' + id);
     renderRecentDropdown();
-    document.getElementById('saveIndicator').textContent = `Удалено: ${id}`;
+    setStatus(`Удалено: ${id}`);
     scheduleCloudSyncIfEnabled();
   }
 
   function applyLoadedProject(data, videoId, sourceLabel) {
+    if (data.domain === 'fitness' || data.domain === 'massage') {
+      setDomain(data.domain, true);
+    }
     currentVideoTitle = data.title || videoId;
     duration = (typeof data.duration === 'number' && data.duration > 0) ? data.duration : 600;
-    segments = Array.isArray(data.segments) ? data.segments : [];
+    segments = Array.isArray(data.segments) ? data.segments.map(s => ({
+      start: s.start,
+      end: s.end,
+      tag: s.tag || '',
+      comment: s.comment !== undefined ? s.comment : (s.name || ''),
+      checked: s.checked !== false
+    })) : [];
     segments.sort((a, b) => a.start - b.start);
     selectedIdx = segments.length > 0 ? 0 : -1;
-    const folderVal = data.folderName || sanitizeName(currentVideoTitle) || videoId;
-    document.getElementById('folderName').value = folderVal;
-    updateRecentIndex(videoId, folderVal, segments.length);
-    document.getElementById('saveIndicator').textContent = sourceLabel;
+
+    const defaultAuthor = dictionaries[currentDomain].authors[0] || '';
+    const authorVal = data.author !== undefined ? data.author : defaultAuthor;
+    const subVal = data.subfolder || videoId;
+
+    document.getElementById('authorInput').value = authorVal;
+    document.getElementById('subfolderInput').value = subVal;
+
+    const displayLabel = `${authorVal ? authorVal + '/' : ''}${subVal} — ${currentVideoTitle}`;
+    updateRecentIndex(videoId, displayLabel, segments.length);
+    setStatus(sourceLabel, 'ok');
+    updatePathPreview();
     updateTimeLabels();
     updateControlsState();
     renderAll();
@@ -698,15 +884,18 @@
 
     const savedLocal = loadProjectAuto(id);
     if (savedLocal) {
-      applyLoadedProject(savedLocal, id, 'Загружено из памяти браузера');
+      applyLoadedProject(savedLocal, id, 'Загружено из памяти');
       return;
     }
 
     duration = 600;
     segments = [];
     selectedIdx = -1;
-    document.getElementById('folderName').value = id;
-    updateRecentIndex(id, id, 0);
+    const defaultAuthor = dictionaries[currentDomain].authors[0] || '';
+    document.getElementById('authorInput').value = defaultAuthor;
+    document.getElementById('subfolderInput').value = id;
+    updatePathPreview();
+    updateRecentIndex(id, `${defaultAuthor ? defaultAuthor + '/' : ''}${id}`, 0);
     updateTimeLabels();
     updateControlsState();
     renderAll();
@@ -716,8 +905,6 @@
       .then((d) => {
         if (d && d.title && currentVideoId === id) {
           currentVideoTitle = d.title;
-          const cleanTitle = sanitizeName(d.title);
-          document.getElementById('folderName').value = cleanTitle;
           saveProjectAuto();
           generateScript();
         }
@@ -725,15 +912,18 @@
   }
 
   function buildProjectPayload() {
-    const folderVal = document.getElementById('folderName').value || currentVideoTitle || currentVideoId;
+    const authorVal = sanitizeToken(document.getElementById('authorInput').value);
+    const subVal = sanitizeToken(document.getElementById('subfolderInput').value) || currentVideoId;
     return {
       app: 'YouTube Visual Cutter',
-      version: 2,
+      version: 3,
+      domain: currentDomain,
       videoId: currentVideoId,
       url: `https://www.youtube.com/watch?v=${currentVideoId}`,
       title: currentVideoTitle,
       duration: duration,
-      folderName: folderVal,
+      author: authorVal,
+      subfolder: subVal,
       segments: segments,
       updatedAt: new Date().toISOString()
     };
@@ -744,9 +934,10 @@
     const payload = buildProjectPayload();
     try {
       localStorage.setItem('yt_cutter_project_' + currentVideoId, JSON.stringify(payload));
-      updateRecentIndex(currentVideoId, payload.folderName, segments.length);
+      const label = `${payload.author ? payload.author + '/' : ''}${payload.subfolder} — ${currentVideoTitle}`;
+      updateRecentIndex(currentVideoId, label, segments.length);
       const nowStr = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      document.getElementById('saveIndicator').textContent = `Сохранено: ${nowStr}`;
+      setStatus(`Локально: ${nowStr}`);
     } catch (e) {}
 
     scheduleCloudSyncIfEnabled();
@@ -761,12 +952,11 @@
     }
   }
 
-  // --- Cloud Sync (JSONBin.io) ---
   function getCloudConfig() {
     const binId = document.getElementById('jsonbinId').value.trim();
     const apiKey = document.getElementById('jsonbinKey').value.trim();
-    const autoSync = document.getElementById('cloudAutoSync').checked;
-    return { binId, apiKey, autoSync, isConfigured: Boolean(binId && apiKey) };
+    const autoPush = document.getElementById('cloudAutoPush').checked;
+    return { binId, apiKey, autoPush, isConfigured: Boolean(binId && apiKey) };
   }
 
   function updateCloudButtonsVisibility() {
@@ -776,7 +966,7 @@
 
   function scheduleCloudSyncIfEnabled() {
     const cfg = getCloudConfig();
-    if (!cfg.isConfigured || !cfg.autoSync) return;
+    if (!cfg.isConfigured || !cfg.autoPush) return;
     clearTimeout(cloudSaveTimer);
     cloudSaveTimer = setTimeout(() => pushAllToCloud(true), 1200);
   }
@@ -791,6 +981,7 @@
     return {
       app: 'YouTube Visual Cutter Cloud',
       updatedAt: new Date().toISOString(),
+      dictionaries: dictionaries,
       recentIndex: list,
       projects: projects
     };
@@ -803,8 +994,7 @@
       return;
     }
 
-    const indicator = document.getElementById('saveIndicator');
-    indicator.textContent = 'Облако: отправка...';
+    setStatus('Облако: сохранение...', 'busy');
 
     try {
       const bodyData = collectAllProjectsForCloud();
@@ -819,10 +1009,10 @@
 
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const nowStr = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      indicator.textContent = `Облако: синхронизировано (${nowStr})`;
+      setStatus(`Облако: сохранено (${nowStr})`, 'ok');
     } catch (err) {
       console.error('JSONBin push error:', err);
-      indicator.textContent = 'Облако: ошибка отправки';
+      setStatus(`Облако: ошибка (${err.message})`, 'err');
       if (!silent) alert('Не удалось сохранить в JSONBin. Проверьте BIN ID и X-Master-Key.');
     }
   }
@@ -834,8 +1024,7 @@
       return;
     }
 
-    const indicator = document.getElementById('saveIndicator');
-    indicator.textContent = 'Облако: загрузка...';
+    setStatus('Облако: загрузка...', 'busy');
 
     try {
       const res = await fetch(`https://api.jsonbin.io/v3/b/${encodeURIComponent(binId)}/latest`, {
@@ -846,9 +1035,21 @@
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
       const record = json.record || {};
+
+      if (record.dictionaries) {
+        ['massage', 'fitness'].forEach(dom => {
+          if (record.dictionaries[dom]) {
+            const mergedAuthors = Array.from(new Set([...(record.dictionaries[dom].authors || []), ...dictionaries[dom].authors]));
+            const mergedTags = Array.from(new Set([...(record.dictionaries[dom].tags || []), ...dictionaries[dom].tags]));
+            dictionaries[dom] = { authors: mergedAuthors, tags: mergedTags };
+          }
+        });
+        saveDictionaries();
+        renderDomainDatalists();
+      }
+
       const remoteProjects = record.projects || {};
 
-      let importedCount = 0;
       Object.keys(remoteProjects).forEach(vid => {
         const remoteProj = remoteProjects[vid];
         if (!remoteProj || !remoteProj.videoId) return;
@@ -858,20 +1059,22 @@
 
         if (!localProj || remoteTime >= localTime) {
           localStorage.setItem('yt_cutter_project_' + vid, JSON.stringify(remoteProj));
-          updateRecentIndex(vid, remoteProj.folderName || remoteProj.title || vid, (remoteProj.segments || []).length);
-          importedCount++;
+          const label = `${remoteProj.author ? remoteProj.author + '/' : ''}${remoteProj.subfolder || vid} — ${remoteProj.title || vid}`;
+          updateRecentIndex(vid, label, (remoteProj.segments || []).length);
         }
       });
 
       renderRecentDropdown();
+      const totalVids = getRecentIndex().length;
+
       if (currentVideoId && remoteProjects[currentVideoId]) {
-        applyLoadedProject(remoteProjects[currentVideoId], currentVideoId, 'Облако: проект обновлён');
+        applyLoadedProject(remoteProjects[currentVideoId], currentVideoId, `Облако: загружено (${totalVids} видео)`);
       } else {
-        indicator.textContent = `Облако: загружено проектов (${importedCount})`;
+        setStatus(`Облако: загружено (${totalVids} видео)`, 'ok');
       }
     } catch (err) {
       console.error('JSONBin pull error:', err);
-      indicator.textContent = 'Облако: ошибка загрузки';
+      setStatus(`Облако: ошибка (${err.message})`, 'err');
       if (!silent) alert('Не удалось загрузить данные из JSONBin. Проверьте ключи и интернет.');
     }
   }
@@ -880,7 +1083,7 @@
     if (!currentVideoId) return;
     const payload = buildProjectPayload();
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
-    const baseName = sanitizeName(document.getElementById('folderName').value || currentVideoId);
+    const baseName = `${payload.author || 'clip'}-${payload.subfolder}`;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `${baseName}_clips.json`;
@@ -888,7 +1091,7 @@
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(a.href);
-    document.getElementById('saveIndicator').textContent = `Экспортирован файл: ${baseName}_clips.json`;
+    setStatus(`Файл: ${baseName}_clips.json`, 'ok');
   }
 
   function triggerImportJson() {
@@ -925,11 +1128,6 @@
     reader.readAsText(file, 'utf-8');
   }
 
-  function onFolderNameInput() {
-    saveProjectAuto();
-    generateScript();
-  }
-
   function toggleRecord() {
     if (!currentVideoId) return;
     const now = Number(currentTime.toFixed(2));
@@ -950,7 +1148,7 @@
       const end = Math.max(recordStartTime, now);
 
       if (end - start >= 0.15) {
-        const newClip = { start, end, name: '', checked: true };
+        const newClip = { start, end, tag: '', comment: '', checked: true };
         segments.push(newClip);
         sortSegmentsAndSelect(newClip);
       }
@@ -1057,7 +1255,7 @@
     const isOpen = drawer.classList.toggle('open');
     btn.textContent = isOpen
       ? '🔼 Скрыть параметры, облако и скрипт'
-      : '⚙️ Параметры, облако и скрипт для скачивания';
+      : '⚙️ Параметры, облако JSONBin и скрипт для скачивания';
   }
 
   const track = document.getElementById('timelineTrack');
@@ -1209,8 +1407,35 @@
     const badge = document.getElementById('segBadge_' + idx);
     if (badge && segments[idx]) {
       const s = segments[idx];
-      badge.textContent = `#${pad(idx + 1)}  ${fmtShort(s.start)} → ${fmtShort(s.end)}`;
+      badge.textContent = `#${pad(idx + 1)} ${fmtShort(s.start)}→${fmtShort(s.end)}`;
     }
+    const fileEl = document.getElementById('segFile_' + idx);
+    if (fileEl && segments[idx]) {
+      fileEl.textContent = buildClipFilename(segments[idx], idx);
+    }
+  }
+
+  function onSegTagInput(idx, val) {
+    segments[idx].tag = val;
+    updateSegmentRowText(idx);
+    saveProjectAuto();
+    generateScript();
+  }
+
+  function onSegTagBlur(idx, val) {
+    maybeLearnTag(val);
+    saveProjectAuto();
+  }
+
+  function onSegCommentInput(idx, val) {
+    segments[idx].comment = val;
+    updateSegmentRowText(idx);
+    saveProjectAuto();
+    generateScript();
+  }
+
+  function escapeAttr(str) {
+    return (str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
 
   function renderAll() {
@@ -1230,11 +1455,17 @@
       div.className = 'seg-item' + (idx === selectedIdx ? ' selected' : '');
       div.onclick = () => onSegmentClick(idx);
 
+      const fileName = buildClipFilename(seg, idx);
+
       div.innerHTML = `
-        <input type="checkbox" title="Включить клип в скачивание" ${seg.checked ? 'checked' : ''} onclick="event.stopPropagation()" onchange="segments[${idx}].checked=this.checked; saveProjectAuto(); generateScript()">
-        <span class="seg-badge" id="segBadge_${idx}">#${pad(idx + 1)}  ${fmtShort(seg.start)} → ${fmtShort(seg.end)}</span>
-        <input type="text" class="name-input" value="${seg.name || ''}" placeholder="Название (необязательно)" onclick="event.stopPropagation()" oninput="segments[${idx}].name=sanitizeName(this.value); saveProjectAuto(); generateScript()">
-        <button type="button" class="btn btn-danger btn-sm" title="Удалить клип" onclick="removeSegment(event, ${idx})">✕</button>
+        <div class="seg-top-row">
+          <input type="checkbox" title="Включить клип в скачивание" ${seg.checked ? 'checked' : ''} onclick="event.stopPropagation()" onchange="segments[${idx}].checked=this.checked; saveProjectAuto(); generateScript()">
+          <span class="seg-badge" id="segBadge_${idx}">#${pad(idx + 1)} ${fmtShort(seg.start)}→${fmtShort(seg.end)}</span>
+          <input type="text" class="tag-input" list="tagsDatalist" value="${escapeAttr(seg.tag)}" placeholder="Тег (список)" onclick="event.stopPropagation()" oninput="onSegTagInput(${idx}, this.value)" onblur="onSegTagBlur(${idx}, this.value)">
+          <input type="text" class="comment-input" value="${escapeAttr(seg.comment)}" placeholder="Комментарий" onclick="event.stopPropagation()" oninput="onSegCommentInput(${idx}, this.value)">
+          <button type="button" class="btn btn-danger btn-sm" title="Удалить клип" onclick="removeSegment(event, ${idx})">✕</button>
+        </div>
+        <div class="seg-filename-preview" id="segFile_${idx}">${fileName}</div>
       `;
       list.appendChild(div);
     });
@@ -1250,6 +1481,8 @@
 
   function savePrefs() {
     const prefs = {
+      domain: currentDomain,
+      includeTiming: document.getElementById('includeTiming').checked,
       baseDir: document.getElementById('baseDir').value,
       speedInput: document.getElementById('speedInput').value,
       subMode: document.getElementById('subMode').value,
@@ -1260,7 +1493,7 @@
       deleteFull: document.getElementById('deleteFull').checked,
       jsonbinId: document.getElementById('jsonbinId').value,
       jsonbinKey: document.getElementById('jsonbinKey').value,
-      cloudAutoSync: document.getElementById('cloudAutoSync').checked
+      cloudAutoPush: document.getElementById('cloudAutoPush').checked
     };
     localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
     updateCloudButtonsVisibility();
@@ -1269,7 +1502,14 @@
   function loadPrefs() {
     try {
       const prefs = JSON.parse(localStorage.getItem(PREFS_KEY));
-      if (!prefs) return;
+      if (!prefs) {
+        setDomain('massage', true);
+        return;
+      }
+      if (prefs.domain) setDomain(prefs.domain, true);
+      else setDomain('massage', true);
+
+      if (prefs.includeTiming !== undefined) document.getElementById('includeTiming').checked = prefs.includeTiming;
       if (prefs.baseDir !== undefined) document.getElementById('baseDir').value = prefs.baseDir;
       if (prefs.speedInput !== undefined) document.getElementById('speedInput').value = prefs.speedInput;
       if (prefs.subMode !== undefined && prefs.subMode !== 'burn') document.getElementById('subMode').value = prefs.subMode;
@@ -1280,9 +1520,11 @@
       if (prefs.deleteFull !== undefined) document.getElementById('deleteFull').checked = prefs.deleteFull;
       if (prefs.jsonbinId !== undefined) document.getElementById('jsonbinId').value = prefs.jsonbinId;
       if (prefs.jsonbinKey !== undefined) document.getElementById('jsonbinKey').value = prefs.jsonbinKey;
-      if (prefs.cloudAutoSync !== undefined) document.getElementById('cloudAutoSync').checked = prefs.cloudAutoSync;
+      if (prefs.cloudAutoPush !== undefined) document.getElementById('cloudAutoPush').checked = prefs.cloudAutoPush;
       updateCloudButtonsVisibility();
-    } catch (e) {}
+    } catch (e) {
+      setDomain('massage', true);
+    }
   }
 
   function generateScript() {
@@ -1295,8 +1537,11 @@
       return;
     }
 
-    const activeSegs = segments.filter(s => s.checked && s.end > s.start);
-    if (!activeSegs.length) {
+    const activeItems = segments
+      .map((seg, origIdx) => ({ seg, origIdx }))
+      .filter(item => item.seg.checked && item.seg.end > item.seg.start);
+
+    if (!activeItems.length) {
       outBox.value = '# Отметьте галочкой хотя бы один клип для скачивания...';
       copyBtn.disabled = true;
       return;
@@ -1305,7 +1550,8 @@
     copyBtn.disabled = false;
 
     const baseDir = document.getElementById('baseDir').value.trim() || 'D:\\YouTube_Clips';
-    const folderName = sanitizeName(document.getElementById('folderName').value) || currentVideoId;
+    const author = sanitizeToken(document.getElementById('authorInput').value) || 'misc';
+    const sub = sanitizeToken(document.getElementById('subfolderInput').value) || currentVideoId;
     const speed = parseFloat(document.getElementById('speedInput').value) || 1;
     const pts = (1 / speed).toFixed(4);
     const removeAudio = document.getElementById('removeAudio').checked;
@@ -1315,13 +1561,12 @@
     const mergeAll = document.getElementById('mergeAll').checked;
     const deleteFull = document.getElementById('deleteFull').checked;
 
-    let ps = `# Video: ${currentVideoTitle}\n`;
+    let ps = `# Video: ${currentVideoTitle} (${currentDomain})\n`;
     ps += `$url = "https://www.youtube.com/watch?v=${currentVideoId}"\n`;
-    ps += `$dir = "${baseDir}\\${folderName}"\n`;
+    ps += `$dir = "${baseDir}\\${author}\\${sub}"\n`;
     ps += `$full = "$dir\\_full.mp4"\n`;
     ps += `New-Item -ItemType Directory -Force -Path $dir | Out-Null\n\n`;
 
-    // Step 1: Download best available stream avoiding broken HLS chunks
     ps += `Write-Host "1/2 Downloading best video quality..." -ForegroundColor Cyan\n`;
     ps += `${ytdlpCmd} --extractor-args "youtube:player_client=android,web" -f "bv*+ba/b" --merge-output-format mp4 -o $full $url\n`;
     ps += `if (-not (Test-Path $full)) {\n`;
@@ -1329,7 +1574,6 @@
     ps += `  return\n`;
     ps += `}\n\n`;
 
-    // Step 2: Download full-video subtitles separately with throttle so 429 never breaks video cutting
     if (subMode !== 'none') {
       ps += `Write-Host "2/2 Downloading full-video subtitles (${subLangs})..." -ForegroundColor Cyan\n`;
       ps += `${ytdlpCmd} --skip-download --write-subs --write-auto-subs --sub-langs "${subLangs}" --convert-subs srt --sleep-subtitles 2 -o "$dir\\_full" $url\n`;
@@ -1339,16 +1583,14 @@
 
     const createdFiles = [];
 
-    activeSegs.forEach((seg, idx) => {
-      const num = pad(idx + 1);
+    activeItems.forEach(({ seg, origIdx }) => {
       const t1 = fmtTime(seg.start);
       const t2 = fmtTime(seg.end);
-      const suffix = seg.name ? `_${seg.name}` : '';
-      const baseFile = `${num}${suffix}_${t1.replace(/:/g, '-')}`;
-      const outMp4 = `$dir\\${baseFile}.mp4`;
-      createdFiles.push(`${baseFile}.mp4`);
+      const fileName = buildClipFilename(seg, origIdx);
+      const outMp4 = `$dir\\${fileName}`;
+      createdFiles.push(fileName);
 
-      ps += `Write-Host "Cutting segment ${num} (${t1} -> ${t2})..." -ForegroundColor Green\n`;
+      ps += `Write-Host "Cutting ${fileName} (${t1} -> ${t2})..." -ForegroundColor Green\n`;
 
       const audioArgs = removeAudio
         ? '-an'
@@ -1363,7 +1605,7 @@
       ps += `$listFile = "$dir\\_concat.txt"\n`;
       const lines = createdFiles.map(f => `file '${f}'`).join('`n');
       ps += `Set-Content -Path $listFile -Value "${lines}" -Encoding UTF8\n`;
-      ps += `ffmpeg -hide_banner -loglevel error -f concat -safe 0 -i $listFile -c copy -y "$dir\\_merged.mp4"\n`;
+      ps += `ffmpeg -hide_banner -loglevel error -f concat -safe 0 -i $listFile -c copy -y "$dir\\${author}-${sub}_merged.mp4"\n`;
       ps += `Remove-Item $listFile -Force\n`;
     }
 
@@ -1412,22 +1654,25 @@
   window.addEventListener('DOMContentLoaded', () => {
     loadPrefs();
     renderRecentDropdown();
-    ['baseDir', 'speedInput', 'subMode', 'subLangs', 'ytdlpCmd', 'removeAudio', 'mergeAll', 'deleteFull', 'jsonbinId', 'jsonbinKey', 'cloudAutoSync']
+    updatePathPreview();
+    ['baseDir', 'speedInput', 'subMode', 'subLangs', 'ytdlpCmd', 'removeAudio', 'mergeAll', 'deleteFull', 'jsonbinId', 'jsonbinKey', 'cloudAutoPush']
       .forEach(id => {
         const el = document.getElementById(id);
         el.addEventListener('input', () => {
           savePrefs();
+          updatePathPreview();
           generateScript();
         });
         el.addEventListener('change', () => {
           savePrefs();
+          updatePathPreview();
           generateScript();
         });
       });
     generateScript();
 
     const cfg = getCloudConfig();
-    if (cfg.isConfigured && cfg.autoSync) {
+    if (cfg.isConfigured) {
       pullAllFromCloud(true);
     }
   });
