@@ -1,0 +1,1436 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>YouTube Visual Cutter → yt-dlp & FFmpeg</title>
+<style>
+  :root {
+    --bg: #121214; --surface: #1c1c21; --border: #2e2e36;
+    --text: #e4e4e7; --muted: #9ca3af; --accent: #f59e0b; --accent-hover: #d97706;
+    --blue: #3b82f6; --green: #10b981; --red: #ef4444;
+  }
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+  body { background: var(--bg); color: var(--text); margin: 0; padding: 18px 22px; line-height: 1.5; user-select: none; }
+  .container { max-width: 1480px; margin: 0 auto; display: grid; gap: 16px; }
+  h1 { margin: 0; font-size: 21px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  h1 .title-left { display: flex; align-items: center; gap: 10px; }
+  h1 span { color: var(--accent); }
+  .header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .save-indicator { font-size: 12px; font-weight: 500; color: var(--muted); font-family: monospace; }
+
+  .workspace-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(380px, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+  @media (max-width: 1080px) {
+    .workspace-grid { grid-template-columns: 1fr; }
+  }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; }
+  .card-title { font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0; font-weight: 600; }
+  .recent-row { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .url-row { display: flex; gap: 10px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+  @media (max-width: 760px) { .grid-2, .grid-3, .url-row { grid-template-columns: 1fr; flex-direction: column; } }
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 5px; }
+  input[type="text"], input[type="password"], select, textarea {
+    width: 100%; background: #141417; border: 1px solid var(--border); color: var(--text);
+    padding: 8px 11px; border-radius: 8px; font-size: 13.5px; outline: none; user-select: text;
+  }
+  input[type="text"]:focus, input[type="password"]:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  input:disabled, select:disabled, textarea:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .player-wrap {
+    position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000;
+    border-radius: 10px; overflow: hidden; margin-top: 12px; border: 1px solid var(--border);
+  }
+  .player-wrap iframe { width: 100%; height: 100%; border: 0; }
+
+  /* Fixed recording bar below player */
+  .controls-bar {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+    margin-top: 12px; background: #141417; border: 1px solid var(--border);
+    border-radius: 10px; padding: 9px 12px;
+  }
+  .controls-group { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+  /* Fixed width so Start/Stop never jumps horizontally */
+  .btn-record-fixed {
+    width: 210px; justify-content: center;
+  }
+
+  .btn {
+    background: var(--accent); color: #111; border: none; padding: 8px 14px;
+    border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px; transition: background 0.15s, opacity 0.15s; white-space: nowrap;
+  }
+  .btn:hover:not(:disabled) { background: var(--accent-hover); }
+  .btn:disabled { opacity: 0.35; cursor: not-allowed; pointer-events: none; }
+
+  .btn-secondary { background: #27272f; color: var(--text); border: 1px solid var(--border); }
+  .btn-secondary:hover:not(:disabled) { border-color: var(--accent); background: #2f2f39; }
+  .btn-green { background: var(--green); color: #071912; }
+  .btn-green:hover:not(:disabled) { background: #059669; }
+  .btn-blue { background: rgba(59, 130, 246, 0.18); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.35); }
+  .btn-blue:hover:not(:disabled) { background: rgba(59, 130, 246, 0.28); }
+  .btn-rec-active { background: var(--red); color: #fff; box-shadow: 0 0 14px rgba(239, 68, 68, 0.45); }
+  .btn-rec-active:hover:not(:disabled) { background: #dc2626; }
+
+  /* Large tactile navigation buttons for hands-free/table work */
+  .nav-big-row {
+    display: grid; grid-template-columns: 1fr 1.35fr; gap: 10px; width: 100%;
+  }
+  .btn-nav-big {
+    padding: 15px 14px; font-size: 16px; border-radius: 10px;
+    justify-content: center; font-weight: 700;
+  }
+  .btn-next-big {
+    background: var(--accent); color: #111; border: none;
+  }
+  .btn-next-big:hover:not(:disabled) { background: var(--accent-hover); }
+
+  .btn-sm { padding: 4px 8px; font-size: 12px; border-radius: 6px; }
+  .btn-danger { background: rgba(239,68,68,0.15); color: var(--red); border: 1px solid rgba(239,68,68,0.3); }
+  .btn-danger:hover:not(:disabled) { background: rgba(239,68,68,0.25); }
+
+  /* Timeline: displays ONLY the currently selected clip */
+  .timeline-box {
+    margin-top: 12px; background: #141417; border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px 14px; transition: opacity 0.15s;
+  }
+  .timeline-box.disabled-box { opacity: 0.45; pointer-events: none; }
+  .timeline-header {
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+    margin-bottom: 10px; font-family: monospace; font-size: 12.5px;
+  }
+  .timeline-track {
+    position: relative; height: 36px; background: #23232a; border-radius: 8px;
+    cursor: pointer; touch-action: none; border: 1px solid #32323c;
+  }
+  .active-region {
+    position: absolute; top: 2px; bottom: 2px;
+    background: linear-gradient(90deg, rgba(59, 130, 246, 0.22), rgba(239, 68, 68, 0.22));
+    border-top: 1px solid rgba(255, 255, 255, 0.22);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.22);
+    pointer-events: none;
+  }
+  .rec-marker {
+    position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--blue);
+    box-shadow: 0 0 8px var(--blue); pointer-events: none; z-index: 6;
+  }
+  .playhead {
+    position: absolute; top: -4px; bottom: -4px; width: 2px; background: #fff;
+    box-shadow: 0 0 6px #fff; pointer-events: none; z-index: 5;
+  }
+
+  /* Razor-thin visual handles (2.5px) with wide 14px invisible grab hitbox */
+  .handle {
+    position: absolute; top: -6px; bottom: -6px; width: 14px; margin-left: -7px;
+    background: transparent; cursor: ew-resize; z-index: 10;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .handle::before {
+    content: ""; width: 2.5px; height: 100%; border-radius: 2px; transition: width 0.08s, box-shadow 0.08s;
+  }
+  .handle-start::before {
+    background: var(--blue);
+    box-shadow: 0 0 6px rgba(59, 130, 246, 0.8);
+  }
+  .handle-end::before {
+    background: var(--red);
+    box-shadow: 0 0 6px rgba(239, 68, 68, 0.8);
+  }
+  .handle:hover::before, .handle.dragging::before {
+    width: 4px;
+  }
+
+  /* Always-present nudge bar (disabled via opacity/pointer-events when inactive) */
+  .nudge-bar {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);
+  }
+  .nudge-group { display: flex; align-items: center; gap: 4px; font-size: 12px; }
+  .nudge-label { font-family: monospace; font-weight: 600; min-width: 72px; text-align: center; }
+
+  .clips-header {
+    display: flex; justify-content: space-between; align-items: flex-start; flex-direction: column;
+    gap: 10px; margin-bottom: 12px;
+  }
+  .clips-toolbar {
+    display: flex; flex-wrap: wrap; gap: 6px; align-items: center; width: 100%;
+  }
+  .seg-list {
+    display: flex; flex-direction: column; gap: 7px;
+    min-height: 120px; max-height: 540px; overflow-y: auto; padding-right: 2px;
+  }
+  .seg-empty-placeholder {
+    color: var(--muted); font-size: 13px; text-align: center; padding: 24px 12px;
+    border: 1px dashed var(--border); border-radius: 8px;
+  }
+  .seg-item {
+    display: flex; align-items: center; gap: 7px; background: #141417;
+    padding: 7px 9px; border-radius: 8px; border: 1px solid var(--border); cursor: pointer;
+  }
+  .seg-item.selected { border-color: var(--accent); background: rgba(245, 158, 11, 0.09); }
+  .seg-badge { font-family: monospace; font-size: 11.5px; color: var(--accent); white-space: nowrap; }
+  .name-input { flex: 1; min-width: 100px; padding: 4px 7px !important; font-size: 12.5px !important; }
+  .checkbox-row { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13.5px; color: var(--text); margin-top: 8px; }
+  .checkbox-row input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+  .pill-check {
+    display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13.5px; font-weight: 600;
+    background: #141417; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border); margin: 0;
+  }
+  .pill-check input { width: 15px; height: 15px; accent-color: var(--green); cursor: pointer; }
+  .pill-check.disabled-pill { opacity: 0.4; pointer-events: none; }
+
+  .export-toggle-wrap { display: flex; justify-content: flex-end; }
+  .export-drawer { display: none; flex-direction: column; gap: 18px; }
+  .export-drawer.open { display: flex; }
+
+  .cloud-box {
+    margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border);
+  }
+  .cloud-actions {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px;
+  }
+
+  textarea.code-box {
+    font-family: 'JetBrains Mono', Consolas, monospace; font-size: 12.5px;
+    min-height: 240px; resize: vertical; color: #a7f3d0;
+  }
+  .status-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+  kbd { background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.18); padding: 1px 5px; border-radius: 4px; font-family: monospace; font-size: 11px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>
+    <span class="title-left">✂️ <span>YouTube</span> Visual Cutter → yt-dlp & FFmpeg</span>
+    <span class="header-right">
+      <span class="save-indicator" id="saveIndicator">Хранилище: готово</span>
+    </span>
+  </h1>
+
+  <!-- Основной двухколоночный экран: слева видео и шкала, справа список клипов -->
+  <div class="workspace-grid">
+    <!-- Левая колонка -->
+    <div class="card">
+      <div class="card-title" style="margin-bottom:10px;">1. Видео, запись и подгонка текущего клипа</div>
+
+      <!-- Быстрый выпадающий список сохранённых видео -->
+      <div class="recent-row">
+        <select id="recentVideosSelect" onchange="openRecentVideo(this.value)" title="Быстро открыть ранее сохранённое видео">
+          <option value="">— Сохранённые видео (0) —</option>
+        </select>
+        <button type="button" class="btn btn-secondary btn-sm" id="btnDeleteRecent" onclick="deleteSelectedRecentVideo()" title="Удалить выбранное видео из сохранённых" disabled>
+          🗑
+        </button>
+      </div>
+
+      <div class="url-row">
+        <input type="text" id="ytUrl" placeholder="Вставьте ссылку на YouTube (https://www.youtube.com/watch?v=...)" oninput="handleUrlInput()">
+        <button type="button" class="btn" onclick="loadVideoFromInput()">Загрузить</button>
+      </div>
+
+      <div class="player-wrap">
+        <iframe id="ytFrame"
+                referrerpolicy="strict-origin-when-cross-origin"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowfullscreen></iframe>
+      </div>
+
+      <!-- Зона записи: неподвижная кнопка Старт/Стоп + скорость плеера -->
+      <div class="controls-bar">
+        <div class="controls-group">
+          <button type="button" class="btn btn-green btn-record-fixed" id="btnRecordToggle" onclick="toggleRecord()" disabled>
+            🔴 Старт записи (<kbd>B</kbd>)
+          </button>
+        </div>
+
+        <div class="controls-group">
+          <select id="previewRate" style="width:auto; padding:7px 10px;" onchange="setPreviewSpeed(this.value)" disabled>
+            <option value="1">Плеер: 1.0x</option>
+            <option value="0.75">Плеер: 0.75x</option>
+            <option value="0.5">Плеер: 0.5x</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Шкала: всегда на месте, отображает ТОЛЬКО текущий выбранный клип -->
+      <div class="timeline-box disabled-box" id="timelineBox">
+        <div class="timeline-header">
+          <span>Время: <b id="curTimeLabel" style="color:#fff;">00:00:00.00</b></span>
+          <span id="activeRangeLabel" style="color:var(--accent);">Вставьте ссылку на видео и нажмите «Загрузить»</span>
+          <span>Длительность: <b id="durTimeLabel" style="cursor:pointer; text-decoration:underline dotted;" title="Кликните, чтобы задать длительность вручную" onclick="promptManualDuration()">00:00:00.00</b></span>
+        </div>
+
+        <div class="timeline-track" id="timelineTrack">
+          <div class="active-region" id="activeRegion" style="display:none;"></div>
+          <div class="rec-marker" id="recMarker" style="display:none;" title="Точка начала записи"></div>
+          <div class="playhead" id="playhead" style="left:0%;"></div>
+          <div class="handle handle-start" id="handleStart" style="display:none;" title="Начало клипа (синий)"></div>
+          <div class="handle handle-end" id="handleEnd" style="display:none;" title="Конец клипа (красный)"></div>
+        </div>
+
+        <!-- Микро-подгонка: всегда занимает своё место, кнопки блокируются через disabled -->
+        <div class="nudge-bar" id="nudgeBar">
+          <div class="nudge-group">
+            <span style="color:var(--blue); font-weight:600;">[ Начало:</span>
+            <button type="button" class="btn btn-secondary btn-sm nudge-btn" onclick="nudge('start', -0.5)" disabled>-0.5с</button>
+            <button type="button" class="btn btn-secondary btn-sm nudge-btn" onclick="nudge('start', -0.1)" disabled>-0.1с</button>
+            <span class="nudge-label" id="startValLabel" style="color:var(--blue);">--:--.--</span>
+            <button type="button" class="btn btn-secondary btn-sm nudge-btn" onclick="nudge('start', 0.1)" disabled>+0.1с</button>
+            <button type="button" class="btn btn-secondary btn-sm nudge-btn" onclick="nudge('start', 0.5)" disabled>+0.5с</button>
+          </div>
+
+          <div class="nudge-group">
+            <span style="color:var(--red); font-weight:600;">Конец ]:</span>
+            <button type="button" class="btn btn-secondary btn-sm nudge-btn" onclick="nudge('end', -0.5)" disabled>-0.5с</button>
+            <button type="button" class="btn btn-secondary btn-sm nudge-btn" onclick="nudge('end', -0.1)" disabled>-0.1с</button>
+            <span class="nudge-label" id="endValLabel" style="color:var(--red);">--:--.--</span>
+            <button type="button" class="btn btn-secondary btn-sm nudge-btn" onclick="nudge('end', 0.1)" disabled>+0.1с</button>
+            <button type="button" class="btn btn-secondary btn-sm nudge-btn" onclick="nudge('end', 0.5)" disabled>+0.5с</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Правая колонка: список клипов, навигация, зацикливание и сохранение разметки -->
+    <div class="card" id="segmentsCard">
+      <div class="clips-header">
+        <div class="card-title">2. Записанные клипы и просмотр</div>
+
+        <!-- Крупные кнопки навигации под работу у стола -->
+        <div class="nav-big-row">
+          <button type="button" class="btn btn-secondary btn-nav-big" id="btnPrevClip" onclick="selectRelativeClip(-1)" title="Предыдущий клип (Backspace или P)" disabled>
+            ⏮ Пред. (<kbd>Backspace</kbd>)
+          </button>
+          <button type="button" class="btn btn-next-big btn-nav-big" id="btnNextClip" onclick="selectRelativeClip(1)" title="Следующий клип (Enter или N)" disabled>
+            ⏭ Следующий (<kbd>Enter</kbd>)
+          </button>
+        </div>
+
+        <div class="clips-toolbar">
+          <label class="pill-check disabled-pill" id="loopPill">
+            <input type="checkbox" id="loopCheck" onchange="onLoopToggle()" disabled>
+            🔁 Круг (<kbd>=</kbd>)
+          </label>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnExportJson" onclick="exportProjectJson()" title="Скачать разметку в JSON-файл" disabled>
+            💾 JSON
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="triggerImportJson()" title="Загрузить разметку из JSON-файла">
+            📂 JSON
+          </button>
+          <button type="button" class="btn btn-blue btn-sm" id="btnQuickCloudPush" onclick="pushAllToCloud()" title="Отправить все проекты в облако JSONBin" style="display:none;">
+            ☁️ В облако
+          </button>
+          <input type="file" id="jsonFileInput" accept=".json,application/json" style="display:none;" onchange="importProjectJson(event)">
+          <button type="button" class="btn btn-danger btn-sm" id="btnClearAll" onclick="clearAllSegments()" disabled>✕ Все</button>
+        </div>
+      </div>
+
+      <div style="margin-bottom: 10px;">
+        <label>Имя папки для сохранения:</label>
+        <input type="text" id="folderName" placeholder="Автоматически подтянется из названия видео..." oninput="onFolderNameInput()" disabled>
+      </div>
+
+      <div id="segmentsList" class="seg-list">
+        <div class="seg-empty-placeholder">Пока нет записанных клипов</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Кнопка открытия параметров скачивания и скрипта (используется в самом конце) -->
+  <div class="export-toggle-wrap">
+    <button type="button" class="btn btn-secondary" id="btnToggleExport" onclick="toggleExportDrawer()">
+      ⚙️ Параметры, облако и скрипт для скачивания
+    </button>
+  </div>
+
+  <!-- 3 & 4. Скрытый блок скачивания, облачной синхронизации и PowerShell-скрипта -->
+  <div class="export-drawer" id="exportDrawer">
+    <div class="card">
+      <div class="card-title" style="margin-bottom:12px;">3. Параметры скачивания и нарезки (yt-dlp + FFmpeg)</div>
+      <div class="grid-3">
+        <div>
+          <label>Базовая директория на ПК:</label>
+          <input type="text" id="baseDir" value="D:\YouTube_Clips">
+        </div>
+        <div>
+          <label>Скорость итоговых файлов:</label>
+          <input type="text" id="speedInput" value="1">
+          <div style="display:flex; gap:6px; margin-top:6px;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="setSpeed('1')">1.0x</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="setSpeed('0.85')">0.85x</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="setSpeed('0.75')">0.75x</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="setSpeed('0.5')">0.5x</button>
+          </div>
+        </div>
+        <div>
+          <label>Субтитры для полного видео:</label>
+          <select id="subMode">
+            <option value="none">Не скачивать</option>
+            <option value="srt" selected>Скачать отдельно (.srt) для полного видео</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-top: 14px;">
+        <div>
+          <label>Языки субтитров (оригинал + русский):</label>
+          <input type="text" id="subLangs" value="de.*,en.*,es.*,ru.*">
+        </div>
+        <div>
+          <label>Команда запуска yt-dlp:</label>
+          <input type="text" id="ytdlpCmd" value="python -m yt_dlp">
+        </div>
+      </div>
+
+      <div class="grid-3" style="margin-top: 14px;">
+        <label class="checkbox-row"><input type="checkbox" id="removeAudio" checked> Убрать звук (-an)</label>
+        <label class="checkbox-row"><input type="checkbox" id="mergeAll"> Склеить всё в 1 файл (_merged.mp4)</label>
+        <label class="checkbox-row"><input type="checkbox" id="deleteFull"> Удалить исходник _full после нарезки</label>
+      </div>
+
+      <!-- Опциональная облачная синхронизация через JSONBin.io -->
+      <div class="cloud-box">
+        <div class="card-title" style="margin-bottom:10px;">Облачная синхронизация разметки (JSONBin.io — опционально)</div>
+        <div class="grid-2">
+          <div>
+            <label>JSONBin BIN ID:</label>
+            <input type="text" id="jsonbinId" placeholder="Например: 67d9a1b2e41b4d34e4...">
+          </div>
+          <div>
+            <label>JSONBin X-Master-Key:</label>
+            <input type="password" id="jsonbinKey" placeholder="$2a$10$...">
+          </div>
+        </div>
+        <div class="cloud-actions">
+          <button type="button" class="btn btn-blue btn-sm" onclick="pullAllFromCloud()">☁️ Загрузить проекты из облака</button>
+          <button type="button" class="btn btn-blue btn-sm" onclick="pushAllToCloud()">☁️ Сохранить все проекты в облако</button>
+          <label class="checkbox-row" style="margin-top:0; margin-left:6px;">
+            <input type="checkbox" id="cloudAutoSync"> Авто-отправка в облако при изменениях
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="status-bar" style="margin-bottom: 10px;">
+        <div class="card-title">4. Готовый PowerShell-скрипт</div>
+        <button type="button" class="btn" id="copyBtn" onclick="copyScript()" disabled>📋 Скопировать для PowerShell</button>
+      </div>
+      <textarea id="outputScript" class="code-box" readonly></textarea>
+    </div>
+  </div>
+</div>
+
+<script>
+  const RECENT_INDEX_KEY = 'yt_cutter_recent_vids';
+  const PREFS_KEY = 'yt_slider_cutter_prefs';
+
+  let currentVideoId = '';
+  let currentVideoTitle = '';
+  let duration = 600;
+  let currentTime = 0;
+  let isPlayerPlaying = false;
+
+  let segments = [];
+  let selectedIdx = -1;
+
+  // Recording state
+  let isRecording = false;
+  let recordStartTime = 0;
+
+  // Playback state
+  let isPlayingClip = false;
+  let draggingHandle = null; // 'start' | 'end' | 'scrub'
+  let cloudSaveTimer = null;
+
+  function extractVideoId(url) {
+    if (!url) return '';
+    const reg = /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|v\/)|youtu\.be\/|loopingtube\.com\/)([a-zA-Z0-9_-]{11})/;
+    const m = url.match(reg);
+    return m ? m[1] : (url.trim().length === 11 ? url.trim() : '');
+  }
+
+  function sanitizeName(str) {
+    return (str || '').replace(/[\\/:*?"<>|]/g, '_').replace(/\s+/g, ' ').trim();
+  }
+
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+
+  function fmtTime(t) {
+    if (isNaN(t) || t < 0) t = 0;
+    const h = Math.floor(t / 3600);
+    const rem = t - h * 3600;
+    const m = Math.floor(rem / 60);
+    let sec = (rem - m * 60).toFixed(2);
+    if (sec.length < 5) sec = '0' + sec;
+    return `${pad(h)}:${pad(m)}:${sec}`;
+  }
+
+  function fmtShort(t) {
+    if (isNaN(t) || t < 0) t = 0;
+    const m = Math.floor(t / 60);
+    let sec = (t - m * 60).toFixed(2);
+    if (sec.length < 5) sec = '0' + sec;
+    return `${pad(m)}:${sec}`;
+  }
+
+  function ytCommand(func, args = []) {
+    const frame = document.getElementById('ytFrame');
+    if (!frame || !frame.contentWindow) return;
+    frame.contentWindow.postMessage(JSON.stringify({
+      event: 'command',
+      func: func,
+      args: args
+    }), '*');
+  }
+
+  function seekPlayer(sec, shouldPause = false) {
+    currentTime = sec;
+    if (shouldPause) {
+      isPlayingClip = false;
+      isPlayerPlaying = false;
+      ytCommand('pauseVideo');
+    }
+    ytCommand('seekTo', [sec, true]);
+    updateTimeLabels();
+  }
+
+  function togglePlayPause() {
+    if (!currentVideoId) return;
+    if (isPlayerPlaying) {
+      isPlayingClip = false;
+      isPlayerPlaying = false;
+      ytCommand('pauseVideo');
+    } else {
+      isPlayerPlaying = true;
+      ytCommand('playVideo');
+    }
+  }
+
+  window.addEventListener('message', (e) => {
+    if (typeof e.data !== 'string') return;
+    try {
+      const msg = JSON.parse(e.data);
+      if (msg.event === 'infoDelivery' && msg.info) {
+        if (typeof msg.info.playerState === 'number') {
+          isPlayerPlaying = (msg.info.playerState === 1);
+        }
+        if (typeof msg.info.duration === 'number' && msg.info.duration > 0) {
+          const changed = Math.abs(msg.info.duration - duration) > 0.5;
+          duration = msg.info.duration;
+          updateTimeLabels();
+          renderTimeline();
+          if (changed) saveProjectAuto();
+        }
+        if (typeof msg.info.currentTime === 'number') {
+          currentTime = msg.info.currentTime;
+          updateTimeLabels();
+
+          if (!isRecording && isPlayingClip && !draggingHandle && selectedIdx >= 0 && segments[selectedIdx]) {
+            const seg = segments[selectedIdx];
+            const loop = document.getElementById('loopCheck').checked;
+            if (currentTime >= seg.end - 0.05) {
+              if (loop) {
+                ytCommand('seekTo', [seg.start, true]);
+                ytCommand('playVideo');
+                isPlayerPlaying = true;
+              } else {
+                isPlayingClip = false;
+                isPlayerPlaying = false;
+                ytCommand('pauseVideo');
+                ytCommand('seekTo', [seg.end, true]);
+                currentTime = seg.end;
+                updateTimeLabels();
+              }
+            }
+          }
+        }
+      }
+    } catch (err) {}
+  });
+
+  function updateTimeLabels() {
+    document.getElementById('curTimeLabel').textContent = fmtTime(currentTime);
+    document.getElementById('durTimeLabel').textContent = fmtTime(duration);
+    if (duration > 0 && draggingHandle !== 'scrub') {
+      const pct = Math.min(100, Math.max(0, (currentTime / duration) * 100));
+      document.getElementById('playhead').style.left = pct + '%';
+    }
+  }
+
+  function promptManualDuration() {
+    if (!currentVideoId) return;
+    const val = prompt('Введите общую длительность видео в секундах (например, 300 для 5 минут):', Math.round(duration));
+    const num = parseFloat(val);
+    if (num && num > 0) {
+      duration = num;
+      updateTimeLabels();
+      renderTimeline();
+      saveProjectAuto();
+    }
+  }
+
+  function handleUrlInput() {
+    const id = extractVideoId(document.getElementById('ytUrl').value);
+    if (id && id !== currentVideoId) loadVideoFromInput();
+  }
+
+  function initPlayerIframe(id) {
+    const frame = document.getElementById('ytFrame');
+    const originParam = window.location.protocol.startsWith('http')
+      ? `&origin=${encodeURIComponent(window.location.origin)}&widget_referrer=${encodeURIComponent(window.location.href)}`
+      : '';
+    frame.src = `https://www.youtube.com/embed/${id}?enablejsapi=1&rel=0&modestbranding=1${originParam}`;
+    frame.onload = () => {
+      setTimeout(() => {
+        frame.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1 }), '*');
+      }, 400);
+    };
+  }
+
+  function enableVideoWorkspace() {
+    document.getElementById('timelineBox').classList.remove('disabled-box');
+    document.getElementById('loopPill').classList.remove('disabled-pill');
+    document.getElementById('loopCheck').disabled = false;
+    document.getElementById('previewRate').disabled = false;
+    document.getElementById('folderName').disabled = false;
+  }
+
+  function getRecentIndex() {
+    try {
+      const raw = localStorage.getItem(RECENT_INDEX_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function updateRecentIndex(videoId, label, clipCount) {
+    if (!videoId) return;
+    let list = getRecentIndex().filter(item => item.videoId !== videoId);
+    list.unshift({
+      videoId: videoId,
+      label: label || videoId,
+      clipCount: clipCount || 0,
+      updatedAt: new Date().toISOString()
+    });
+    list = list.slice(0, 50);
+    try {
+      localStorage.setItem(RECENT_INDEX_KEY, JSON.stringify(list));
+    } catch (e) {}
+    renderRecentDropdown();
+  }
+
+  function renderRecentDropdown() {
+    const sel = document.getElementById('recentVideosSelect');
+    const delBtn = document.getElementById('btnDeleteRecent');
+    const list = getRecentIndex();
+
+    sel.innerHTML = `<option value="">— Сохранённые видео (${list.length}) —</option>`;
+    list.forEach(item => {
+      const opt = document.createElement('option');
+      opt.value = item.videoId;
+      const countText = item.clipCount ? ` [${item.clipCount} кл.]` : '';
+      opt.textContent = `${item.label}${countText}`;
+      if (item.videoId === currentVideoId) opt.selected = true;
+      sel.appendChild(opt);
+    });
+
+    delBtn.disabled = !sel.value;
+  }
+
+  function openRecentVideo(videoId) {
+    const delBtn = document.getElementById('btnDeleteRecent');
+    delBtn.disabled = !videoId;
+    if (!videoId) return;
+    document.getElementById('ytUrl').value = `https://www.youtube.com/watch?v=${videoId}`;
+    loadVideoFromInput();
+  }
+
+  function deleteSelectedRecentVideo() {
+    const sel = document.getElementById('recentVideosSelect');
+    const id = sel.value;
+    if (!id) return;
+    const list = getRecentIndex().filter(item => item.videoId !== id);
+    localStorage.setItem(RECENT_INDEX_KEY, JSON.stringify(list));
+    localStorage.removeItem('yt_cutter_project_' + id);
+    renderRecentDropdown();
+    document.getElementById('saveIndicator').textContent = `Удалено: ${id}`;
+    scheduleCloudSyncIfEnabled();
+  }
+
+  function applyLoadedProject(data, videoId, sourceLabel) {
+    currentVideoTitle = data.title || videoId;
+    duration = (typeof data.duration === 'number' && data.duration > 0) ? data.duration : 600;
+    segments = Array.isArray(data.segments) ? data.segments : [];
+    segments.sort((a, b) => a.start - b.start);
+    selectedIdx = segments.length > 0 ? 0 : -1;
+    const folderVal = data.folderName || sanitizeName(currentVideoTitle) || videoId;
+    document.getElementById('folderName').value = folderVal;
+    updateRecentIndex(videoId, folderVal, segments.length);
+    document.getElementById('saveIndicator').textContent = sourceLabel;
+    updateTimeLabels();
+    updateControlsState();
+    renderAll();
+  }
+
+  function loadVideoFromInput() {
+    const id = extractVideoId(document.getElementById('ytUrl').value);
+    if (!id) { alert('Не удалось распознать ID видео из ссылки.'); return; }
+
+    currentVideoId = id;
+    currentVideoTitle = id;
+    currentTime = 0;
+    isPlayerPlaying = false;
+    isRecording = false;
+    isPlayingClip = false;
+
+    enableVideoWorkspace();
+    initPlayerIframe(id);
+
+    const savedLocal = loadProjectAuto(id);
+    if (savedLocal) {
+      applyLoadedProject(savedLocal, id, 'Загружено из памяти браузера');
+      return;
+    }
+
+    duration = 600;
+    segments = [];
+    selectedIdx = -1;
+    document.getElementById('folderName').value = id;
+    updateRecentIndex(id, id, 0);
+    updateTimeLabels();
+    updateControlsState();
+    renderAll();
+
+    fetch(`https://noembed.com/embed?url=https://www.youtube.com/watch?v=${id}`)
+      .then(r => r.json())
+      .then((d) => {
+        if (d && d.title && currentVideoId === id) {
+          currentVideoTitle = d.title;
+          const cleanTitle = sanitizeName(d.title);
+          document.getElementById('folderName').value = cleanTitle;
+          saveProjectAuto();
+          generateScript();
+        }
+      }).catch(() => {});
+  }
+
+  function buildProjectPayload() {
+    const folderVal = document.getElementById('folderName').value || currentVideoTitle || currentVideoId;
+    return {
+      app: 'YouTube Visual Cutter',
+      version: 2,
+      videoId: currentVideoId,
+      url: `https://www.youtube.com/watch?v=${currentVideoId}`,
+      title: currentVideoTitle,
+      duration: duration,
+      folderName: folderVal,
+      segments: segments,
+      updatedAt: new Date().toISOString()
+    };
+  }
+
+  function saveProjectAuto() {
+    if (!currentVideoId) return;
+    const payload = buildProjectPayload();
+    try {
+      localStorage.setItem('yt_cutter_project_' + currentVideoId, JSON.stringify(payload));
+      updateRecentIndex(currentVideoId, payload.folderName, segments.length);
+      const nowStr = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      document.getElementById('saveIndicator').textContent = `Сохранено: ${nowStr}`;
+    } catch (e) {}
+
+    scheduleCloudSyncIfEnabled();
+  }
+
+  function loadProjectAuto(videoId) {
+    try {
+      const raw = localStorage.getItem('yt_cutter_project_' + videoId);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // --- Cloud Sync (JSONBin.io) ---
+  function getCloudConfig() {
+    const binId = document.getElementById('jsonbinId').value.trim();
+    const apiKey = document.getElementById('jsonbinKey').value.trim();
+    const autoSync = document.getElementById('cloudAutoSync').checked;
+    return { binId, apiKey, autoSync, isConfigured: Boolean(binId && apiKey) };
+  }
+
+  function updateCloudButtonsVisibility() {
+    const { isConfigured } = getCloudConfig();
+    document.getElementById('btnQuickCloudPush').style.display = isConfigured ? 'inline-flex' : 'none';
+  }
+
+  function scheduleCloudSyncIfEnabled() {
+    const cfg = getCloudConfig();
+    if (!cfg.isConfigured || !cfg.autoSync) return;
+    clearTimeout(cloudSaveTimer);
+    cloudSaveTimer = setTimeout(() => pushAllToCloud(true), 1200);
+  }
+
+  function collectAllProjectsForCloud() {
+    const list = getRecentIndex();
+    const projects = {};
+    list.forEach(item => {
+      const proj = loadProjectAuto(item.videoId);
+      if (proj) projects[item.videoId] = proj;
+    });
+    return {
+      app: 'YouTube Visual Cutter Cloud',
+      updatedAt: new Date().toISOString(),
+      recentIndex: list,
+      projects: projects
+    };
+  }
+
+  async function pushAllToCloud(silent = false) {
+    const { binId, apiKey, isConfigured } = getCloudConfig();
+    if (!isConfigured) {
+      if (!silent) alert('Укажите JSONBin BIN ID и X-Master-Key в разделе параметров ниже.');
+      return;
+    }
+
+    const indicator = document.getElementById('saveIndicator');
+    indicator.textContent = 'Облако: отправка...';
+
+    try {
+      const bodyData = collectAllProjectsForCloud();
+      const res = await fetch(`https://api.jsonbin.io/v3/b/${encodeURIComponent(binId)}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Master-Key': apiKey
+        },
+        body: JSON.stringify(bodyData)
+      });
+
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const nowStr = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      indicator.textContent = `Облако: синхронизировано (${nowStr})`;
+    } catch (err) {
+      console.error('JSONBin push error:', err);
+      indicator.textContent = 'Облако: ошибка отправки';
+      if (!silent) alert('Не удалось сохранить в JSONBin. Проверьте BIN ID и X-Master-Key.');
+    }
+  }
+
+  async function pullAllFromCloud(silent = false) {
+    const { binId, apiKey, isConfigured } = getCloudConfig();
+    if (!isConfigured) {
+      if (!silent) alert('Укажите JSONBin BIN ID и X-Master-Key в разделе параметров ниже.');
+      return;
+    }
+
+    const indicator = document.getElementById('saveIndicator');
+    indicator.textContent = 'Облако: загрузка...';
+
+    try {
+      const res = await fetch(`https://api.jsonbin.io/v3/b/${encodeURIComponent(binId)}/latest`, {
+        method: 'GET',
+        headers: { 'X-Master-Key': apiKey }
+      });
+
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      const record = json.record || {};
+      const remoteProjects = record.projects || {};
+
+      let importedCount = 0;
+      Object.keys(remoteProjects).forEach(vid => {
+        const remoteProj = remoteProjects[vid];
+        if (!remoteProj || !remoteProj.videoId) return;
+        const localProj = loadProjectAuto(vid);
+        const remoteTime = new Date(remoteProj.updatedAt || 0).getTime();
+        const localTime = new Date(localProj?.updatedAt || 0).getTime();
+
+        if (!localProj || remoteTime >= localTime) {
+          localStorage.setItem('yt_cutter_project_' + vid, JSON.stringify(remoteProj));
+          updateRecentIndex(vid, remoteProj.folderName || remoteProj.title || vid, (remoteProj.segments || []).length);
+          importedCount++;
+        }
+      });
+
+      renderRecentDropdown();
+      if (currentVideoId && remoteProjects[currentVideoId]) {
+        applyLoadedProject(remoteProjects[currentVideoId], currentVideoId, 'Облако: проект обновлён');
+      } else {
+        indicator.textContent = `Облако: загружено проектов (${importedCount})`;
+      }
+    } catch (err) {
+      console.error('JSONBin pull error:', err);
+      indicator.textContent = 'Облако: ошибка загрузки';
+      if (!silent) alert('Не удалось загрузить данные из JSONBin. Проверьте ключи и интернет.');
+    }
+  }
+
+  function exportProjectJson() {
+    if (!currentVideoId) return;
+    const payload = buildProjectPayload();
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+    const baseName = sanitizeName(document.getElementById('folderName').value || currentVideoId);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${baseName}_clips.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(a.href);
+    document.getElementById('saveIndicator').textContent = `Экспортирован файл: ${baseName}_clips.json`;
+  }
+
+  function triggerImportJson() {
+    document.getElementById('jsonFileInput').value = '';
+    document.getElementById('jsonFileInput').click();
+  }
+
+  function importProjectJson(event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const data = JSON.parse(e.target.result);
+        const id = data.videoId || extractVideoId(data.url || '');
+        if (!id) {
+          alert('В JSON-файле не найден корректный videoId.');
+          return;
+        }
+        currentVideoId = id;
+        isRecording = false;
+        isPlayingClip = false;
+        isPlayerPlaying = false;
+
+        document.getElementById('ytUrl').value = `https://www.youtube.com/watch?v=${id}`;
+        enableVideoWorkspace();
+        initPlayerIframe(id);
+        applyLoadedProject(data, id, `Загружено из файла: ${file.name}`);
+        saveProjectAuto();
+      } catch (err) {
+        alert('Ошибка чтения JSON-файла разметки.');
+      }
+    };
+    reader.readAsText(file, 'utf-8');
+  }
+
+  function onFolderNameInput() {
+    saveProjectAuto();
+    generateScript();
+  }
+
+  function toggleRecord() {
+    if (!currentVideoId) return;
+    const now = Number(currentTime.toFixed(2));
+
+    if (!isRecording) {
+      isRecording = true;
+      isPlayingClip = false;
+      recordStartTime = now;
+      isPlayerPlaying = true;
+      ytCommand('playVideo');
+      updateControlsState();
+      renderTimeline();
+    } else {
+      isRecording = false;
+      isPlayerPlaying = false;
+      ytCommand('pauseVideo');
+      const start = Math.min(recordStartTime, now);
+      const end = Math.max(recordStartTime, now);
+
+      if (end - start >= 0.15) {
+        const newClip = { start, end, name: '', checked: true };
+        segments.push(newClip);
+        sortSegmentsAndSelect(newClip);
+      }
+      saveProjectAuto();
+      updateControlsState();
+      renderAll();
+    }
+  }
+
+  function sortSegmentsAndSelect(targetClip) {
+    segments.sort((a, b) => a.start - b.start);
+    selectedIdx = targetClip ? segments.indexOf(targetClip) : -1;
+  }
+
+  function updateControlsState() {
+    const recBtn = document.getElementById('btnRecordToggle');
+    const prevBtn = document.getElementById('btnPrevClip');
+    const nextBtn = document.getElementById('btnNextClip');
+    const clearBtn = document.getElementById('btnClearAll');
+    const jsonBtn = document.getElementById('btnExportJson');
+    const nudgeBtns = document.querySelectorAll('.nudge-btn');
+
+    recBtn.disabled = !currentVideoId;
+    if (isRecording) {
+      recBtn.className = 'btn btn-rec-active btn-record-fixed';
+      recBtn.innerHTML = '⏹ Стоп записи (<kbd>B</kbd>)';
+    } else {
+      recBtn.className = 'btn btn-green btn-record-fixed';
+      recBtn.innerHTML = '🔴 Старт записи (<kbd>B</kbd>)';
+    }
+
+    const hasClips = segments.length > 0;
+    prevBtn.disabled = isRecording || !hasClips;
+    nextBtn.disabled = isRecording || !hasClips;
+    clearBtn.disabled = isRecording || !hasClips;
+    jsonBtn.disabled = isRecording || !currentVideoId;
+
+    const canNudge = !isRecording && selectedIdx >= 0 && !!segments[selectedIdx];
+    nudgeBtns.forEach(b => b.disabled = !canNudge);
+  }
+
+  function onSegmentClick(idx) {
+    if (isRecording || !segments[idx]) return;
+    selectedIdx = idx;
+    updateControlsState();
+    renderAll();
+    isPlayingClip = true;
+    isPlayerPlaying = true;
+    ytCommand('seekTo', [segments[idx].start, true]);
+    ytCommand('playVideo');
+  }
+
+  function selectRelativeClip(step) {
+    if (isRecording || segments.length === 0) return;
+    let nextIdx;
+    if (selectedIdx < 0) {
+      nextIdx = step > 0 ? 0 : segments.length - 1;
+    } else {
+      nextIdx = (selectedIdx + step + segments.length) % segments.length;
+    }
+    onSegmentClick(nextIdx);
+  }
+
+  function onLoopToggle() {
+    const loop = document.getElementById('loopCheck').checked;
+    if (loop && !isRecording && selectedIdx >= 0 && segments[selectedIdx] && !isPlayingClip) {
+      isPlayingClip = true;
+      isPlayerPlaying = true;
+      ytCommand('seekTo', [segments[selectedIdx].start, true]);
+      ytCommand('playVideo');
+    }
+  }
+
+  function toggleLoopSwitch() {
+    if (!currentVideoId || isRecording) return;
+    const cb = document.getElementById('loopCheck');
+    cb.checked = !cb.checked;
+    onLoopToggle();
+  }
+
+  function removeSegment(e, idx) {
+    e.stopPropagation();
+    segments.splice(idx, 1);
+    if (selectedIdx >= segments.length) selectedIdx = segments.length - 1;
+    if (selectedIdx < 0) isPlayingClip = false;
+    saveProjectAuto();
+    updateControlsState();
+    renderAll();
+  }
+
+  function clearAllSegments() {
+    segments = [];
+    selectedIdx = -1;
+    isRecording = false;
+    isPlayingClip = false;
+    saveProjectAuto();
+    updateControlsState();
+    renderAll();
+  }
+
+  function toggleExportDrawer() {
+    const drawer = document.getElementById('exportDrawer');
+    const btn = document.getElementById('btnToggleExport');
+    const isOpen = drawer.classList.toggle('open');
+    btn.textContent = isOpen
+      ? '🔼 Скрыть параметры, облако и скрипт'
+      : '⚙️ Параметры, облако и скрипт для скачивания';
+  }
+
+  const track = document.getElementById('timelineTrack');
+  const hStart = document.getElementById('handleStart');
+  const hEnd = document.getElementById('handleEnd');
+
+  function getTimeFromClientX(clientX) {
+    const rect = track.getBoundingClientRect();
+    const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+    return Number((ratio * (duration || 1)).toFixed(2));
+  }
+
+  hStart.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    draggingHandle = 'start';
+    hStart.classList.add('dragging');
+    hStart.setPointerCapture(e.pointerId);
+    if (selectedIdx >= 0 && segments[selectedIdx]) {
+      seekPlayer(segments[selectedIdx].start, true);
+    }
+  });
+
+  hEnd.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    draggingHandle = 'end';
+    hEnd.classList.add('dragging');
+    hEnd.setPointerCapture(e.pointerId);
+    if (selectedIdx >= 0 && segments[selectedIdx]) {
+      seekPlayer(segments[selectedIdx].end, true);
+    }
+  });
+
+  track.addEventListener('pointerdown', (e) => {
+    if (!currentVideoId) return;
+    draggingHandle = 'scrub';
+    track.setPointerCapture(e.pointerId);
+    const t = getTimeFromClientX(e.clientX);
+    document.getElementById('playhead').style.left = ((t / duration) * 100) + '%';
+    seekPlayer(t, false);
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    if (!draggingHandle) return;
+    const t = getTimeFromClientX(e.clientX);
+
+    if (draggingHandle === 'scrub') {
+      document.getElementById('playhead').style.left = ((t / duration) * 100) + '%';
+      seekPlayer(t, false);
+      return;
+    }
+
+    if (selectedIdx < 0 || !segments[selectedIdx]) return;
+    const seg = segments[selectedIdx];
+
+    if (draggingHandle === 'start') {
+      seg.start = Math.min(t, Number((seg.end - 0.2).toFixed(2)));
+      seekPlayer(seg.start, true);
+    } else if (draggingHandle === 'end') {
+      seg.end = Math.max(t, Number((seg.start + 0.2).toFixed(2)));
+      seekPlayer(seg.end, true);
+    }
+    renderTimeline();
+    updateSegmentRowText(selectedIdx);
+    generateScript();
+  });
+
+  window.addEventListener('pointerup', () => {
+    if (draggingHandle === 'start' || draggingHandle === 'end') {
+      if (selectedIdx >= 0 && segments[selectedIdx]) {
+        const currentClip = segments[selectedIdx];
+        sortSegmentsAndSelect(currentClip);
+        saveProjectAuto();
+        renderAll();
+      }
+    }
+    if (draggingHandle) {
+      hStart.classList.remove('dragging');
+      hEnd.classList.remove('dragging');
+      draggingHandle = null;
+    }
+  });
+
+  function nudge(edge, delta) {
+    if (isRecording || selectedIdx < 0 || !segments[selectedIdx]) return;
+    const seg = segments[selectedIdx];
+    if (edge === 'start') {
+      seg.start = Number(Math.max(0, Math.min(seg.end - 0.2, seg.start + delta)).toFixed(2));
+      seekPlayer(seg.start, true);
+    } else {
+      seg.end = Number(Math.min(duration, Math.max(seg.start + 0.2, seg.end + delta)).toFixed(2));
+      seekPlayer(seg.end, true);
+    }
+    sortSegmentsAndSelect(seg);
+    saveProjectAuto();
+    renderAll();
+  }
+
+  function setPreviewSpeed(rate) {
+    ytCommand('setPlaybackRate', [parseFloat(rate)]);
+  }
+
+  function renderTimeline() {
+    const dur = duration || 1;
+    const region = document.getElementById('activeRegion');
+    const recMark = document.getElementById('recMarker');
+
+    if (isRecording) {
+      recMark.style.display = 'block';
+      recMark.style.left = ((recordStartTime / dur) * 100) + '%';
+    } else {
+      recMark.style.display = 'none';
+    }
+
+    if (!isRecording && selectedIdx >= 0 && segments[selectedIdx]) {
+      const seg = segments[selectedIdx];
+      const leftPct = (seg.start / dur) * 100;
+      const widthPct = Math.max(0.3, ((seg.end - seg.start) / dur) * 100);
+
+      region.style.display = 'block';
+      region.style.left = leftPct + '%';
+      region.style.width = widthPct + '%';
+
+      hStart.style.display = 'flex';
+      hEnd.style.display = 'flex';
+      hStart.style.left = leftPct + '%';
+      hEnd.style.left = ((seg.end / dur) * 100) + '%';
+
+      document.getElementById('startValLabel').textContent = fmtShort(seg.start);
+      document.getElementById('endValLabel').textContent = fmtShort(seg.end);
+      document.getElementById('activeRangeLabel').textContent =
+        `Клип #${pad(selectedIdx + 1)}: ${fmtShort(seg.start)} → ${fmtShort(seg.end)} (${(seg.end - seg.start).toFixed(2)}с)`;
+    } else {
+      region.style.display = 'none';
+      hStart.style.display = 'none';
+      hEnd.style.display = 'none';
+      document.getElementById('startValLabel').textContent = '--:--.--';
+      document.getElementById('endValLabel').textContent = '--:--.--';
+      if (!currentVideoId) {
+        document.getElementById('activeRangeLabel').textContent = 'Вставьте ссылку на видео и нажмите «Загрузить»';
+      } else if (isRecording) {
+        document.getElementById('activeRangeLabel').textContent = `Идёт запись с ${fmtShort(recordStartTime)} — нажмите «Стоп записи»`;
+      } else {
+        document.getElementById('activeRangeLabel').textContent = 'Нажмите «Старт записи» или выберите клип из списка';
+      }
+    }
+  }
+
+  function updateSegmentRowText(idx) {
+    const badge = document.getElementById('segBadge_' + idx);
+    if (badge && segments[idx]) {
+      const s = segments[idx];
+      badge.textContent = `#${pad(idx + 1)}  ${fmtShort(s.start)} → ${fmtShort(s.end)}`;
+    }
+  }
+
+  function renderAll() {
+    updateControlsState();
+    renderTimeline();
+    const list = document.getElementById('segmentsList');
+    list.innerHTML = '';
+
+    if (segments.length === 0) {
+      list.innerHTML = '<div class="seg-empty-placeholder">Пока нет записанных клипов</div>';
+      generateScript();
+      return;
+    }
+
+    segments.forEach((seg, idx) => {
+      const div = document.createElement('div');
+      div.className = 'seg-item' + (idx === selectedIdx ? ' selected' : '');
+      div.onclick = () => onSegmentClick(idx);
+
+      div.innerHTML = `
+        <input type="checkbox" title="Включить клип в скачивание" ${seg.checked ? 'checked' : ''} onclick="event.stopPropagation()" onchange="segments[${idx}].checked=this.checked; saveProjectAuto(); generateScript()">
+        <span class="seg-badge" id="segBadge_${idx}">#${pad(idx + 1)}  ${fmtShort(seg.start)} → ${fmtShort(seg.end)}</span>
+        <input type="text" class="name-input" value="${seg.name || ''}" placeholder="Название (необязательно)" onclick="event.stopPropagation()" oninput="segments[${idx}].name=sanitizeName(this.value); saveProjectAuto(); generateScript()">
+        <button type="button" class="btn btn-danger btn-sm" title="Удалить клип" onclick="removeSegment(event, ${idx})">✕</button>
+      `;
+      list.appendChild(div);
+    });
+
+    generateScript();
+  }
+
+  function setSpeed(val) {
+    document.getElementById('speedInput').value = val;
+    savePrefs();
+    generateScript();
+  }
+
+  function savePrefs() {
+    const prefs = {
+      baseDir: document.getElementById('baseDir').value,
+      speedInput: document.getElementById('speedInput').value,
+      subMode: document.getElementById('subMode').value,
+      subLangs: document.getElementById('subLangs').value,
+      ytdlpCmd: document.getElementById('ytdlpCmd').value,
+      removeAudio: document.getElementById('removeAudio').checked,
+      mergeAll: document.getElementById('mergeAll').checked,
+      deleteFull: document.getElementById('deleteFull').checked,
+      jsonbinId: document.getElementById('jsonbinId').value,
+      jsonbinKey: document.getElementById('jsonbinKey').value,
+      cloudAutoSync: document.getElementById('cloudAutoSync').checked
+    };
+    localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+    updateCloudButtonsVisibility();
+  }
+
+  function loadPrefs() {
+    try {
+      const prefs = JSON.parse(localStorage.getItem(PREFS_KEY));
+      if (!prefs) return;
+      if (prefs.baseDir !== undefined) document.getElementById('baseDir').value = prefs.baseDir;
+      if (prefs.speedInput !== undefined) document.getElementById('speedInput').value = prefs.speedInput;
+      if (prefs.subMode !== undefined && prefs.subMode !== 'burn') document.getElementById('subMode').value = prefs.subMode;
+      if (prefs.subLangs !== undefined) document.getElementById('subLangs').value = prefs.subLangs;
+      if (prefs.ytdlpCmd !== undefined) document.getElementById('ytdlpCmd').value = prefs.ytdlpCmd;
+      if (prefs.removeAudio !== undefined) document.getElementById('removeAudio').checked = prefs.removeAudio;
+      if (prefs.mergeAll !== undefined) document.getElementById('mergeAll').checked = prefs.mergeAll;
+      if (prefs.deleteFull !== undefined) document.getElementById('deleteFull').checked = prefs.deleteFull;
+      if (prefs.jsonbinId !== undefined) document.getElementById('jsonbinId').value = prefs.jsonbinId;
+      if (prefs.jsonbinKey !== undefined) document.getElementById('jsonbinKey').value = prefs.jsonbinKey;
+      if (prefs.cloudAutoSync !== undefined) document.getElementById('cloudAutoSync').checked = prefs.cloudAutoSync;
+      updateCloudButtonsVisibility();
+    } catch (e) {}
+  }
+
+  function generateScript() {
+    const outBox = document.getElementById('outputScript');
+    const copyBtn = document.getElementById('copyBtn');
+
+    if (!currentVideoId) {
+      outBox.value = '# Вставьте ссылку на YouTube выше...';
+      copyBtn.disabled = true;
+      return;
+    }
+
+    const activeSegs = segments.filter(s => s.checked && s.end > s.start);
+    if (!activeSegs.length) {
+      outBox.value = '# Отметьте галочкой хотя бы один клип для скачивания...';
+      copyBtn.disabled = true;
+      return;
+    }
+
+    copyBtn.disabled = false;
+
+    const baseDir = document.getElementById('baseDir').value.trim() || 'D:\\YouTube_Clips';
+    const folderName = sanitizeName(document.getElementById('folderName').value) || currentVideoId;
+    const speed = parseFloat(document.getElementById('speedInput').value) || 1;
+    const pts = (1 / speed).toFixed(4);
+    const removeAudio = document.getElementById('removeAudio').checked;
+    const subMode = document.getElementById('subMode').value;
+    const subLangs = document.getElementById('subLangs').value.trim() || 'de.*,en.*,es.*,ru.*';
+    const ytdlpCmd = document.getElementById('ytdlpCmd').value.trim() || 'python -m yt_dlp';
+    const mergeAll = document.getElementById('mergeAll').checked;
+    const deleteFull = document.getElementById('deleteFull').checked;
+
+    let ps = `# Video: ${currentVideoTitle}\n`;
+    ps += `$url = "https://www.youtube.com/watch?v=${currentVideoId}"\n`;
+    ps += `$dir = "${baseDir}\\${folderName}"\n`;
+    ps += `$full = "$dir\\_full.mp4"\n`;
+    ps += `New-Item -ItemType Directory -Force -Path $dir | Out-Null\n\n`;
+
+    // Step 1: Download best available stream avoiding broken HLS chunks
+    ps += `Write-Host "1/2 Downloading best video quality..." -ForegroundColor Cyan\n`;
+    ps += `${ytdlpCmd} --extractor-args "youtube:player_client=android,web" -f "bv*+ba/b" --merge-output-format mp4 -o $full $url\n`;
+    ps += `if (-not (Test-Path $full)) {\n`;
+    ps += `  Write-Host "Video download failed! Stopping script." -ForegroundColor Red\n`;
+    ps += `  return\n`;
+    ps += `}\n\n`;
+
+    // Step 2: Download full-video subtitles separately with throttle so 429 never breaks video cutting
+    if (subMode !== 'none') {
+      ps += `Write-Host "2/2 Downloading full-video subtitles (${subLangs})..." -ForegroundColor Cyan\n`;
+      ps += `${ytdlpCmd} --skip-download --write-subs --write-auto-subs --sub-langs "${subLangs}" --convert-subs srt --sleep-subtitles 2 -o "$dir\\_full" $url\n`;
+      ps += `$srtFiles = Get-ChildItem -Path $dir -Filter "_full*.srt" -ErrorAction SilentlyContinue\n`;
+      ps += `if (-not $srtFiles) { Write-Host "Note: subtitles were not saved (e.g. HTTP 429), continuing clip cutting." -ForegroundColor DarkYellow }\n\n`;
+    }
+
+    const createdFiles = [];
+
+    activeSegs.forEach((seg, idx) => {
+      const num = pad(idx + 1);
+      const t1 = fmtTime(seg.start);
+      const t2 = fmtTime(seg.end);
+      const suffix = seg.name ? `_${seg.name}` : '';
+      const baseFile = `${num}${suffix}_${t1.replace(/:/g, '-')}`;
+      const outMp4 = `$dir\\${baseFile}.mp4`;
+      createdFiles.push(`${baseFile}.mp4`);
+
+      ps += `Write-Host "Cutting segment ${num} (${t1} -> ${t2})..." -ForegroundColor Green\n`;
+
+      const audioArgs = removeAudio
+        ? '-an'
+        : (speed === 1 ? '-c:a copy' : `-filter:a "${speed < 0.5 ? `atempo=0.5,atempo=${(speed * 2).toFixed(2)}` : `atempo=${speed}`}"`);
+
+      const vfFilter = speed === 1 ? '' : `-filter:v "setpts=${pts}*PTS" `;
+      ps += `ffmpeg -hide_banner -loglevel error -ss ${t1} -to ${t2} -i $full ${vfFilter}-c:v libx264 -crf 18 -preset fast -pix_fmt yuv420p ${audioArgs} -y "${outMp4}"\n`;
+    });
+
+    if (mergeAll && createdFiles.length > 1) {
+      ps += `\nWrite-Host "Merging all segments..." -ForegroundColor Cyan\n`;
+      ps += `$listFile = "$dir\\_concat.txt"\n`;
+      const lines = createdFiles.map(f => `file '${f}'`).join('`n');
+      ps += `Set-Content -Path $listFile -Value "${lines}" -Encoding UTF8\n`;
+      ps += `ffmpeg -hide_banner -loglevel error -f concat -safe 0 -i $listFile -c copy -y "$dir\\_merged.mp4"\n`;
+      ps += `Remove-Item $listFile -Force\n`;
+    }
+
+    if (deleteFull) {
+      ps += `\nRemove-Item "$dir\\_full.mp4" -Force -ErrorAction SilentlyContinue\n`;
+    }
+
+    ps += `\nWrite-Host "Done! Saved in: $dir" -ForegroundColor Yellow\n`;
+    ps += `explorer.exe "$dir"\n`;
+
+    outBox.value = ps;
+  }
+
+  function copyScript() {
+    const box = document.getElementById('outputScript');
+    box.select();
+    navigator.clipboard.writeText(box.value).then(() => {
+      const btn = document.getElementById('copyBtn');
+      const orig = btn.textContent;
+      btn.textContent = '✅ Скопировано!';
+      setTimeout(() => btn.textContent = orig, 1800);
+    });
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+
+    if (e.code === 'Space') {
+      e.preventDefault();
+      if (document.activeElement && document.activeElement.blur) {
+        document.activeElement.blur();
+      }
+      togglePlayPause();
+      return;
+    }
+
+    if (e.code === 'KeyB') { e.preventDefault(); toggleRecord(); }
+    if (e.code === 'Enter' || e.code === 'KeyN') { e.preventDefault(); selectRelativeClip(1); }
+    if (e.code === 'Backspace' || e.code === 'KeyP') { e.preventDefault(); selectRelativeClip(-1); }
+    if (e.code === 'Equal' || e.code === 'KeyL') {
+      e.preventDefault();
+      toggleLoopSwitch();
+    }
+  });
+
+  window.addEventListener('DOMContentLoaded', () => {
+    loadPrefs();
+    renderRecentDropdown();
+    ['baseDir', 'speedInput', 'subMode', 'subLangs', 'ytdlpCmd', 'removeAudio', 'mergeAll', 'deleteFull', 'jsonbinId', 'jsonbinKey', 'cloudAutoSync']
+      .forEach(id => {
+        const el = document.getElementById(id);
+        el.addEventListener('input', () => {
+          savePrefs();
+          generateScript();
+        });
+        el.addEventListener('change', () => {
+          savePrefs();
+          generateScript();
+        });
+      });
+    generateScript();
+
+    const cfg = getCloudConfig();
+    if (cfg.isConfigured && cfg.autoSync) {
+      pullAllFromCloud(true);
+    }
+  });
+</script>
+</body>
+</html>
