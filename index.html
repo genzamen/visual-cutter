@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>YouTube Visual Cutter → yt-dlp & FFmpeg (v2026.11.28-22:32)</title>
+<title>YouTube Visual Cutter → yt-dlp & FFmpeg (v2026.11.28-22:45)</title>
 <style>
   :root {
     --bg: #121214; --surface: #1c1c21; --border: #2e2e36;
@@ -223,7 +223,7 @@
   <h1>
     <span class="title-left">
       <span>✂️ <span class="accent">YouTube</span> Visual Cutter</span>
-      <span class="version-badge" title="Версия сборки HTML">v2026.11.28-22:32</span>
+      <span class="version-badge" title="Версия сборки HTML">v2026.11.28-22:45</span>
       <span class="mode-switch" title="Переключение справочников авторов и тегов">
         <button type="button" class="mode-btn active-massage" id="btnModeMassage" onclick="setDomain('massage')">💆 Массаж</button>
         <button type="button" class="mode-btn" id="btnModeFitness" onclick="setDomain('fitness')">🏋️ Фитнес</button>
@@ -381,15 +381,24 @@
   <div class="export-drawer" id="exportDrawer">
     <div class="card">
       <div class="card-title" style="margin-bottom:12px;">3. Параметры скачивания и нарезки (yt-dlp + FFmpeg)</div>
-      <div class="grid-3">
+      <div class="grid-4">
         <div>
           <label>Базовая директория на ПК:</label>
           <input type="text" id="baseDir" value="D:\YouTube_Clips">
         </div>
         <div>
+          <label>Качество видео (разрешение):</label>
+          <select id="videoQuality">
+            <option value="720" selected>720p (если есть, иначе макс.)</option>
+            <option value="1080">1080p (Full HD)</option>
+            <option value="max">Максимальное (4K / исходник)</option>
+            <option value="480">480p (компактное)</option>
+          </select>
+        </div>
+        <div>
           <label>Скорость итоговых файлов:</label>
           <input type="text" id="speedInput" value="1">
-          <div style="display:flex; gap:6px; margin-top:6px;">
+          <div style="display:flex; gap:5px; margin-top:6px;">
             <button type="button" class="btn btn-secondary btn-sm" onclick="setSpeed('1')">1.0x</button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="setSpeed('0.85')">0.85x</button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="setSpeed('0.75')">0.75x</button>
@@ -456,7 +465,7 @@
 </div>
 
 <script>
-  const APP_VERSION = 'v2026.11.28-22:32';
+  const APP_VERSION = 'v2026.11.28-22:45';
   const RECENT_INDEX_KEY = 'yt_cutter_recent_vids';
   const PREFS_KEY = 'yt_slider_cutter_prefs_v2';
   const DICTS_KEY = 'yt_cutter_dictionaries_v1';
@@ -1495,6 +1504,7 @@
       domain: currentDomain,
       includeTiming: document.getElementById('includeTiming').checked,
       baseDir: document.getElementById('baseDir').value,
+      videoQuality: document.getElementById('videoQuality').value,
       speedInput: document.getElementById('speedInput').value,
       subMode: document.getElementById('subMode').value,
       subLangs: document.getElementById('subLangs').value,
@@ -1523,6 +1533,7 @@
 
       if (prefs.includeTiming !== undefined) document.getElementById('includeTiming').checked = prefs.includeTiming;
       if (prefs.baseDir !== undefined) document.getElementById('baseDir').value = prefs.baseDir;
+      if (prefs.videoQuality !== undefined) document.getElementById('videoQuality').value = prefs.videoQuality;
       if (prefs.speedInput !== undefined) document.getElementById('speedInput').value = prefs.speedInput;
       if (prefs.subMode !== undefined && prefs.subMode !== 'burn') document.getElementById('subMode').value = prefs.subMode;
       if (prefs.subLangs !== undefined) document.getElementById('subLangs').value = prefs.subLangs;
@@ -1565,6 +1576,7 @@
     const baseDir = document.getElementById('baseDir').value.trim() || 'D:\\YouTube_Clips';
     const author = sanitizeToken(document.getElementById('authorInput').value) || 'misc';
     const sub = sanitizeToken(document.getElementById('subfolderInput').value) || currentVideoId;
+    const quality = document.getElementById('videoQuality').value || '720';
     const speed = parseFloat(document.getElementById('speedInput').value) || 1;
     const pts = (1 / speed).toFixed(4);
     const removeAudio = document.getElementById('removeAudio').checked;
@@ -1575,6 +1587,11 @@
     const mergeAll = document.getElementById('mergeAll').checked;
     const deleteFull = document.getElementById('deleteFull').checked;
 
+    const sortSpec = quality === 'max'
+      ? 'res,fps,br'
+      : `res:${quality},fps,br`;
+    const qualityLabel = quality === 'max' ? 'max quality' : `up to ${quality}p`;
+
     let ps = `# Generator build: ${APP_VERSION}\n`;
     ps += `# Video: ${currentVideoTitle} (${currentDomain})\n`;
     ps += `$url = "https://www.youtube.com/watch?v=${currentVideoId}"\n`;
@@ -1582,8 +1599,8 @@
     ps += `$full = "$dir\\_full.mp4"\n`;
     ps += `New-Item -ItemType Directory -Force -Path $dir | Out-Null\n\n`;
 
-    ps += `Write-Host "1/2 Downloading best video + audio quality..." -ForegroundColor Cyan\n`;
-    ps += `${ytdlpCmd} --force-overwrites -f "bv*+ba[ext=m4a]/bv*+ba/b" -S "res,fps,br" --merge-output-format mp4 -o $full $url\n`;
+    ps += `Write-Host "1/2 Downloading video (${qualityLabel}) + audio..." -ForegroundColor Cyan\n`;
+    ps += `${ytdlpCmd} --force-overwrites -f "bv*+ba[ext=m4a]/bv*+ba/b" -S "${sortSpec}" --merge-output-format mp4 -o $full $url\n`;
     ps += `if (-not (Test-Path $full)) {\n`;
     ps += `  Write-Host "Video download failed! Stopping script." -ForegroundColor Red\n`;
     ps += `  return\n`;
@@ -1685,7 +1702,7 @@
     loadPrefs();
     renderRecentDropdown();
     updatePathPreview();
-    ['baseDir', 'speedInput', 'subMode', 'subLangs', 'ytdlpCmd', 'removeAudio', 'useLoudnorm', 'mergeAll', 'deleteFull', 'jsonbinId', 'jsonbinKey', 'cloudAutoPush']
+    ['baseDir', 'videoQuality', 'speedInput', 'subMode', 'subLangs', 'ytdlpCmd', 'removeAudio', 'useLoudnorm', 'mergeAll', 'deleteFull', 'jsonbinId', 'jsonbinKey', 'cloudAutoPush']
       .forEach(id => {
         const el = document.getElementById(id);
         el.addEventListener('input', () => {
