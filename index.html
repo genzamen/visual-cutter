@@ -1592,37 +1592,53 @@
 
     const createdFiles = [];
 
-    activeItems.forEach(({ seg, origIdx }) => {
-      const t1 = fmtTime(seg.start);
-      const t2 = fmtTime(seg.end);
-      const fileName = buildClipFilename(seg, origIdx);
-      const outMp4 = `$dir\\${fileName}`;
-      createdFiles.push(fileName);
+  activeItems.forEach(({ seg, origIdx }) => {
+  const t1 = fmtTime(seg.start);
+  const t2 = fmtTime(seg.end);
+  const fileName = buildClipFilename(seg, origIdx);
+  const outMp4 = `$dir\\${fileName}`;
+  createdFiles.push(fileName);
 
-      ps += `Write-Host "Cutting ${fileName} (${t1} -> ${t2})..." -ForegroundColor Green\n`;
+  ps += `Write-Host "Cutting ${fileName} (${t1} -> ${t2})..." -ForegroundColor Green\n`;
 
-      const normFilter = 'loudnorm=I=-14:TP=-1.5:LRA=11';
-      const tempoFilter = speed === 1
-        ? normFilter
-        : `${speed < 0.5 ? `atempo=0.5,atempo=${(speed * 2).toFixed(2)}` : `atempo=${speed}`},${normFilter}`;
+  // Проверяем, требуется ли перекодирование видео/аудио
+  // (если у вас есть чекбокс нормализации, добавьте его проверку: const useLoudnorm = ...;)
+  const useLoudnorm = false; // поставьте true или привяжите к чекбоксу в интерфейсе
+  const needsReencode = (speed !== 1) || useLoudnorm;
 
-      const audioArgs = removeAudio
-        ? '-an'
-        : `-filter:a "${tempoFilter}" -c:a aac -b:a 192k`;
+  if (!needsReencode) {
+    // МГНОВЕННАЯ НАРЕЗКА БЕЗ ПЕРЕКОДИРОВАНИЯ (1-2 сек)
+    const audioCopyArg = removeAudio ? '-an' : '-c:a copy';
+    ps += `ffmpeg -hide_banner -loglevel warning -ss ${t1} -to ${t2} -i $full -c:v copy ${audioCopyArg} -avoid_negative_ts make_zero -y "${outMp4}"\n`;
+  } else {
+    // ПЕРЕКОДИРОВАНИЕ (только при изменении скорости или нормализации громкости)
+    const normFilter = 'loudnorm=I=-14:TP=-1.5:LRA=11';
+    const tempoBase = speed < 0.5
+      ? `atempo=0.5,atempo=${(speed * 2).toFixed(2)}`
+      : `atempo=${speed}`;
 
-      const vfFilter = speed === 1 ? '' : `-filter:v "setpts=${pts}*PTS" `;
-      ps += `ffmpeg -hide_banner -loglevel warning -ss ${t1} -to ${t2} -i $full ${vfFilter}-c:v libx264 -crf 18 -preset fast -pix_fmt yuv420p ${audioArgs} -y "${outMp4}"\n`;
-    });
+    let aFilters = [];
+    if (speed !== 1) aFilters.push(tempoBase);
+    if (useLoudnorm) aFilters.push(normFilter);
 
-    if (mergeAll && createdFiles.length > 1) {
-      ps += `\nWrite-Host "Merging all segments..." -ForegroundColor Cyan\n`;
-      ps += `$listFile = "$dir\\_concat.txt"\n`;
-      const lines = createdFiles.map(f => `file '${f}'`).join('`n');
-      ps += `Set-Content -Path $listFile -Value "${lines}" -Encoding UTF8\n`;
-      ps += `ffmpeg -hide_banner -loglevel warning -f concat -safe 0 -i $listFile -c copy -y "$dir\\${author}-${sub}_merged.mp4"\n`;
-      ps += `Remove-Item $listFile -Force\n`;
-    }
+    const audioArgs = removeAudio
+      ? '-an'
+      : (aFilters.length > 0 ? `-filter:a "${aFilters.join(',')}" -c:a aac -b:a 192k` : '-c:a copy');
 
+    const vfFilter = speed === 1 ? '' : `-filter:v "setpts=${pts}*PTS" `;
+    // Используем -preset ultrafast или veryfast вместо fast для ускорения в 2-3 раза
+    ps += `ffmpeg -hide_banner -loglevel warning -ss ${t1} -to ${t2} -i $full ${vfFilter}-c:v libx264 -crf 18 -preset veryfast -pix_fmt yuv420p ${audioArgs} -y "${outMp4}"\n`;
+  }
+});
+
+if (mergeAll && createdFiles.length > 1) {
+  ps += `\nWrite-Host "Merging all segments..." -ForegroundColor Cyan\n`;
+  ps += `$listFile = "$dir\\_concat.txt"\n`;
+  const lines = createdFiles.map(f => `file '${f}'`).join('`n');
+  ps += `Set-Content -Path $listFile -Value "${lines}" -Encoding UTF8\n`;
+  ps += `ffmpeg -hide_banner -loglevel warning -f concat -safe 0 -i $listFile -c copy -y "$dir\\${author}-${sub}_merged.mp4"\n`;
+  ps += `Remove-Item $listFile -Force\n`;
+}
     if (deleteFull) {
       ps += `\nRemove-Item "$dir\\_full.mp4" -Force -ErrorAction SilentlyContinue\n`;
     }
