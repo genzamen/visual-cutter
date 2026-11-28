@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>YouTube Visual Cutter → yt-dlp & FFmpeg (v2026.11.28-22:45)</title>
+<title>YouTube Visual Cutter → yt-dlp & FFmpeg (v2026.11.28-22:59)</title>
 <style>
   :root {
     --bg: #121214; --surface: #1c1c21; --border: #2e2e36;
@@ -223,7 +223,7 @@
   <h1>
     <span class="title-left">
       <span>✂️ <span class="accent">YouTube</span> Visual Cutter</span>
-      <span class="version-badge" title="Версия сборки HTML">v2026.11.28-22:45</span>
+      <span class="version-badge" title="Версия сборки HTML">v2026.11.28-22:59</span>
       <span class="mode-switch" title="Переключение справочников авторов и тегов">
         <button type="button" class="mode-btn active-massage" id="btnModeMassage" onclick="setDomain('massage')">💆 Массаж</button>
         <button type="button" class="mode-btn" id="btnModeFitness" onclick="setDomain('fitness')">🏋️ Фитнес</button>
@@ -374,25 +374,33 @@
 
   <div class="export-toggle-wrap">
     <button type="button" class="btn btn-secondary" id="btnToggleExport" onclick="toggleExportDrawer()">
-      ⚙️ Параметры, облако JSONBin и скрипт для скачивания
+      ⚙️ Параметры, сжатие, облако JSONBin и скрипт для скачивания
     </button>
   </div>
 
   <div class="export-drawer" id="exportDrawer">
     <div class="card">
-      <div class="card-title" style="margin-bottom:12px;">3. Параметры скачивания и нарезки (yt-dlp + FFmpeg)</div>
+      <div class="card-title" style="margin-bottom:12px;">3. Параметры скачивания, сжатия и нарезки (yt-dlp + FFmpeg)</div>
       <div class="grid-4">
         <div>
           <label>Базовая директория на ПК:</label>
           <input type="text" id="baseDir" value="D:\YouTube_Clips">
         </div>
         <div>
-          <label>Качество видео (разрешение):</label>
+          <label>Качество скачивания (потолок):</label>
           <select id="videoQuality">
             <option value="720" selected>720p (если есть, иначе макс.)</option>
             <option value="1080">1080p (Full HD)</option>
             <option value="max">Максимальное (4K / исходник)</option>
             <option value="480">480p (компактное)</option>
+          </select>
+        </div>
+        <div>
+          <label>Сжатие (размер файла):</label>
+          <select id="compressionMode">
+            <option value="copy">Без перекодирования (-c copy, быстро)</option>
+            <option value="balanced" selected>Среднее (CRF 26, в ~2.5 раза меньше)</option>
+            <option value="compact">Макс. экономия (CRF 28 + 480p, в ~4 раза меньше)</option>
           </select>
         </div>
         <div>
@@ -405,6 +413,9 @@
             <button type="button" class="btn btn-secondary btn-sm" onclick="setSpeed('0.5')">0.5x</button>
           </div>
         </div>
+      </div>
+
+      <div class="grid-3" style="margin-top: 14px;">
         <div>
           <label>Субтитры для полного видео:</label>
           <select id="subMode">
@@ -412,9 +423,6 @@
             <option value="srt" selected>Скачать отдельно (.srt) для полного видео</option>
           </select>
         </div>
-      </div>
-
-      <div class="grid-2" style="margin-top: 14px;">
         <div>
           <label>Языки субтитров (оригинал + русский):</label>
           <input type="text" id="subLangs" value="de.*,en.*,es.*,ru.*">
@@ -427,7 +435,7 @@
 
       <div class="grid-4" style="margin-top: 14px;">
         <label class="checkbox-row"><input type="checkbox" id="removeAudio"> Убрать звук (-an)</label>
-        <label class="checkbox-row" title="Замедляет нарезку (включает перекодирование)"><input type="checkbox" id="useLoudnorm"> Выровнять громкость</label>
+        <label class="checkbox-row"><input type="checkbox" id="useLoudnorm"> Выровнять громкость</label>
         <label class="checkbox-row"><input type="checkbox" id="mergeAll"> Склеить в 1 файл (_merged)</label>
         <label class="checkbox-row"><input type="checkbox" id="deleteFull"> Удалить _full после нарезки</label>
       </div>
@@ -465,7 +473,7 @@
 </div>
 
 <script>
-  const APP_VERSION = 'v2026.11.28-22:45';
+  const APP_VERSION = 'v2026.11.28-22:59';
   const RECENT_INDEX_KEY = 'yt_cutter_recent_vids';
   const PREFS_KEY = 'yt_slider_cutter_prefs_v2';
   const DICTS_KEY = 'yt_cutter_dictionaries_v1';
@@ -1274,8 +1282,8 @@
     const btn = document.getElementById('btnToggleExport');
     const isOpen = drawer.classList.toggle('open');
     btn.textContent = isOpen
-      ? '🔼 Скрыть параметры, облако и скрипт'
-      : '⚙️ Параметры, облако JSONBin и скрипт для скачивания';
+      ? '🔼 Скрыть параметры, сжатие, облако и скрипт'
+      : '⚙️ Параметры, сжатие, облако JSONBin и скрипт для скачивания';
   }
 
   const track = document.getElementById('timelineTrack');
@@ -1505,6 +1513,7 @@
       includeTiming: document.getElementById('includeTiming').checked,
       baseDir: document.getElementById('baseDir').value,
       videoQuality: document.getElementById('videoQuality').value,
+      compressionMode: document.getElementById('compressionMode').value,
       speedInput: document.getElementById('speedInput').value,
       subMode: document.getElementById('subMode').value,
       subLangs: document.getElementById('subLangs').value,
@@ -1534,6 +1543,7 @@
       if (prefs.includeTiming !== undefined) document.getElementById('includeTiming').checked = prefs.includeTiming;
       if (prefs.baseDir !== undefined) document.getElementById('baseDir').value = prefs.baseDir;
       if (prefs.videoQuality !== undefined) document.getElementById('videoQuality').value = prefs.videoQuality;
+      if (prefs.compressionMode !== undefined) document.getElementById('compressionMode').value = prefs.compressionMode;
       if (prefs.speedInput !== undefined) document.getElementById('speedInput').value = prefs.speedInput;
       if (prefs.subMode !== undefined && prefs.subMode !== 'burn') document.getElementById('subMode').value = prefs.subMode;
       if (prefs.subLangs !== undefined) document.getElementById('subLangs').value = prefs.subLangs;
@@ -1577,6 +1587,7 @@
     const author = sanitizeToken(document.getElementById('authorInput').value) || 'misc';
     const sub = sanitizeToken(document.getElementById('subfolderInput').value) || currentVideoId;
     const quality = document.getElementById('videoQuality').value || '720';
+    const compression = document.getElementById('compressionMode').value || 'balanced';
     const speed = parseFloat(document.getElementById('speedInput').value) || 1;
     const pts = (1 / speed).toFixed(4);
     const removeAudio = document.getElementById('removeAudio').checked;
@@ -1614,7 +1625,10 @@
     }
 
     const createdFiles = [];
-    const needsReencode = (speed !== 1) || useLoudnorm;
+    const isCompressed = (compression !== 'copy');
+    const needsReencode = isCompressed || (speed !== 1) || useLoudnorm;
+    const crfVal = compression === 'compact' ? 28 : (compression === 'balanced' ? 26 : 18);
+    const audioBitrate = compression === 'compact' ? '96k' : (compression === 'balanced' ? '128k' : '192k');
 
     activeItems.forEach(({ seg, origIdx }) => {
       const t1 = fmtTime(seg.start);
@@ -1638,12 +1652,23 @@
         if (speed !== 1) aFilters.push(tempoBase);
         if (useLoudnorm) aFilters.push(normFilter);
 
-        const audioArgs = removeAudio
-          ? '-an'
-          : (aFilters.length > 0 ? `-filter:a "${aFilters.join(',')}" -c:a aac -b:a 192k` : '-c:a copy');
+        let audioArgs;
+        if (removeAudio) {
+          audioArgs = '-an';
+        } else if (aFilters.length > 0) {
+          audioArgs = `-filter:a "${aFilters.join(',')}" -c:a aac -b:a ${audioBitrate}`;
+        } else if (isCompressed) {
+          audioArgs = `-c:a aac -b:a ${audioBitrate}`;
+        } else {
+          audioArgs = '-c:a copy';
+        }
 
-        const vfFilter = speed === 1 ? '' : `-filter:v "setpts=${pts}*PTS" `;
-        ps += `ffmpeg -hide_banner -loglevel warning -ss ${t1} -to ${t2} -i $full ${vfFilter}-c:v libx264 -crf 18 -preset veryfast -pix_fmt yuv420p ${audioArgs} -y "${outMp4}"\n`;
+        let vFilters = [];
+        if (speed !== 1) vFilters.push(`setpts=${pts}*PTS`);
+        if (compression === 'compact') vFilters.push('scale=-2:480');
+        const vfArg = vFilters.length > 0 ? `-vf "${vFilters.join(',')}" ` : '';
+
+        ps += `ffmpeg -hide_banner -loglevel warning -ss ${t1} -to ${t2} -i $full ${vfArg}-c:v libx264 -crf ${crfVal} -preset faster -pix_fmt yuv420p ${audioArgs} -y "${outMp4}"\n`;
       }
     });
 
@@ -1658,6 +1683,12 @@
 
     if (deleteFull) {
       ps += `\nRemove-Item "$dir\\_full.mp4" -Force -ErrorAction SilentlyContinue\n`;
+    } else if (isCompressed) {
+      ps += `\nWrite-Host "Compressing full video (_full.mp4) to save disk space..." -ForegroundColor Cyan\n`;
+      const fullVf = compression === 'compact' ? '-vf "scale=-2:480" ' : '';
+      const fullAudio = removeAudio ? '-an' : `-c:a aac -b:a ${audioBitrate}`;
+      ps += `ffmpeg -hide_banner -loglevel warning -i $full ${fullVf}-c:v libx264 -crf ${crfVal} -preset faster -pix_fmt yuv420p ${fullAudio} -y "$dir\\_full_compressed.mp4"\n`;
+      ps += `if (Test-Path "$dir\\_full_compressed.mp4") { Move-Item -Force "$dir\\_full_compressed.mp4" $full }\n`;
     }
 
     ps += `\nWrite-Host "Done! Saved in: $dir" -ForegroundColor Yellow\n`;
@@ -1702,7 +1733,7 @@
     loadPrefs();
     renderRecentDropdown();
     updatePathPreview();
-    ['baseDir', 'videoQuality', 'speedInput', 'subMode', 'subLangs', 'ytdlpCmd', 'removeAudio', 'useLoudnorm', 'mergeAll', 'deleteFull', 'jsonbinId', 'jsonbinKey', 'cloudAutoPush']
+    ['baseDir', 'videoQuality', 'compressionMode', 'speedInput', 'subMode', 'subLangs', 'ytdlpCmd', 'removeAudio', 'useLoudnorm', 'mergeAll', 'deleteFull', 'jsonbinId', 'jsonbinKey', 'cloudAutoPush']
       .forEach(id => {
         const el = document.getElementById(id);
         el.addEventListener('input', () => {
