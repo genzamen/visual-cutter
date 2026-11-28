@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>YouTube Visual Cutter → yt-dlp & FFmpeg</title>
+<title>YouTube Visual Cutter → yt-dlp & FFmpeg (v2026.11.28-22:12)</title>
 <style>
   :root {
     --bg: #121214; --surface: #1c1c21; --border: #2e2e36;
@@ -16,6 +16,12 @@
   h1 { margin: 0; font-size: 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   h1 .title-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   h1 span.accent { color: var(--accent); }
+  .version-badge {
+    font-size: 11.5px; font-family: monospace; font-weight: 700;
+    color: #93c5fd; background: rgba(59, 130, 246, 0.14);
+    border: 1px solid rgba(59, 130, 246, 0.35);
+    padding: 3px 8px; border-radius: 6px;
+  }
   .header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
   .mode-switch {
@@ -215,6 +221,7 @@
   <h1>
     <span class="title-left">
       <span>✂️ <span class="accent">YouTube</span> Visual Cutter</span>
+      <span class="version-badge" title="Версия сборки HTML">v2026.11.28-22:12</span>
       <span class="mode-switch" title="Переключение справочников авторов и тегов">
         <button type="button" class="mode-btn active-massage" id="btnModeMassage" onclick="setDomain('massage')">💆 Массаж</button>
         <button type="button" class="mode-btn" id="btnModeFitness" onclick="setDomain('fitness')">🏋️ Фитнес</button>
@@ -408,7 +415,7 @@
       </div>
 
       <div class="grid-3" style="margin-top: 14px;">
-        <label class="checkbox-row"><input type="checkbox" id="removeAudio" checked> Убрать звук (-an)</label>
+        <label class="checkbox-row"><input type="checkbox" id="removeAudio"> Убрать звук (-an)</label>
         <label class="checkbox-row"><input type="checkbox" id="mergeAll"> Склеить всё в 1 файл (_merged.mp4)</label>
         <label class="checkbox-row"><input type="checkbox" id="deleteFull"> Удалить исходник _full после нарезки</label>
       </div>
@@ -446,6 +453,7 @@
 </div>
 
 <script>
+  const APP_VERSION = 'v2026.11.28-22:12';
   const RECENT_INDEX_KEY = 'yt_cutter_recent_vids';
   const PREFS_KEY = 'yt_slider_cutter_prefs_v2';
   const DICTS_KEY = 'yt_cutter_dictionaries_v1';
@@ -1532,7 +1540,7 @@
     const copyBtn = document.getElementById('copyBtn');
 
     if (!currentVideoId) {
-      outBox.value = '# Вставьте ссылку на YouTube выше...';
+      outBox.value = `# Generator build: ${APP_VERSION}\n# Вставьте ссылку на YouTube выше...`;
       copyBtn.disabled = true;
       return;
     }
@@ -1542,7 +1550,7 @@
       .filter(item => item.seg.checked && item.seg.end > item.seg.start);
 
     if (!activeItems.length) {
-      outBox.value = '# Отметьте галочкой хотя бы один клип для скачивания...';
+      outBox.value = `# Generator build: ${APP_VERSION}\n# Отметьте галочкой хотя бы один клип для скачивания...`;
       copyBtn.disabled = true;
       return;
     }
@@ -1561,14 +1569,15 @@
     const mergeAll = document.getElementById('mergeAll').checked;
     const deleteFull = document.getElementById('deleteFull').checked;
 
-    let ps = `# Video: ${currentVideoTitle} (${currentDomain})\n`;
+    let ps = `# Generator build: ${APP_VERSION}\n`;
+    ps += `# Video: ${currentVideoTitle} (${currentDomain})\n`;
     ps += `$url = "https://www.youtube.com/watch?v=${currentVideoId}"\n`;
     ps += `$dir = "${baseDir}\\${author}\\${sub}"\n`;
     ps += `$full = "$dir\\_full.mp4"\n`;
     ps += `New-Item -ItemType Directory -Force -Path $dir | Out-Null\n\n`;
 
-    ps += `Write-Host "1/2 Downloading best video quality..." -ForegroundColor Cyan\n`;
-    ps += `${ytdlpCmd} --extractor-args "youtube:player_client=android,web" -f "bv*+ba/b" --merge-output-format mp4 -o $full $url\n`;
+    ps += `Write-Host "1/2 Downloading best video + audio quality..." -ForegroundColor Cyan\n`;
+    ps += `${ytdlpCmd} --force-overwrites -f "bv*+ba[ext=m4a]/bv*+ba/b" -S "res,fps,br" --merge-output-format mp4 -o $full $url\n`;
     ps += `if (-not (Test-Path $full)) {\n`;
     ps += `  Write-Host "Video download failed! Stopping script." -ForegroundColor Red\n`;
     ps += `  return\n`;
@@ -1592,12 +1601,17 @@
 
       ps += `Write-Host "Cutting ${fileName} (${t1} -> ${t2})..." -ForegroundColor Green\n`;
 
+      const normFilter = 'loudnorm=I=-14:TP=-1.5:LRA=11';
+      const tempoFilter = speed === 1
+        ? normFilter
+        : `${speed < 0.5 ? `atempo=0.5,atempo=${(speed * 2).toFixed(2)}` : `atempo=${speed}`},${normFilter}`;
+
       const audioArgs = removeAudio
         ? '-an'
-        : (speed === 1 ? '-c:a copy' : `-filter:a "${speed < 0.5 ? `atempo=0.5,atempo=${(speed * 2).toFixed(2)}` : `atempo=${speed}`}"`);
+        : `-filter:a "${tempoFilter}" -c:a aac -b:a 192k`;
 
       const vfFilter = speed === 1 ? '' : `-filter:v "setpts=${pts}*PTS" `;
-      ps += `ffmpeg -hide_banner -loglevel error -ss ${t1} -to ${t2} -i $full ${vfFilter}-c:v libx264 -crf 18 -preset fast -pix_fmt yuv420p ${audioArgs} -y "${outMp4}"\n`;
+      ps += `ffmpeg -hide_banner -loglevel warning -ss ${t1} -to ${t2} -i $full ${vfFilter}-c:v libx264 -crf 18 -preset fast -pix_fmt yuv420p ${audioArgs} -y "${outMp4}"\n`;
     });
 
     if (mergeAll && createdFiles.length > 1) {
@@ -1605,7 +1619,7 @@
       ps += `$listFile = "$dir\\_concat.txt"\n`;
       const lines = createdFiles.map(f => `file '${f}'`).join('`n');
       ps += `Set-Content -Path $listFile -Value "${lines}" -Encoding UTF8\n`;
-      ps += `ffmpeg -hide_banner -loglevel error -f concat -safe 0 -i $listFile -c copy -y "$dir\\${author}-${sub}_merged.mp4"\n`;
+      ps += `ffmpeg -hide_banner -loglevel warning -f concat -safe 0 -i $listFile -c copy -y "$dir\\${author}-${sub}_merged.mp4"\n`;
       ps += `Remove-Item $listFile -Force\n`;
     }
 
