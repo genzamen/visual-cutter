@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>YouTube Visual Cutter → yt-dlp & FFmpeg (v2026.11.28-22:12)</title>
+<title>YouTube Visual Cutter → yt-dlp & FFmpeg (v2026.11.28-22:32)</title>
 <style>
   :root {
     --bg: #121214; --surface: #1c1c21; --border: #2e2e36;
@@ -60,7 +60,9 @@
   .url-row { display: flex; gap: 10px; }
   .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
-  @media (max-width: 760px) { .grid-2, .grid-3, .url-row { grid-template-columns: 1fr; flex-direction: column; } }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  @media (max-width: 900px) { .grid-4 { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 760px) { .grid-2, .grid-3, .grid-4, .url-row { grid-template-columns: 1fr; flex-direction: column; } }
   label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 5px; }
   input[type="text"], input[type="password"], select, textarea {
     width: 100%; background: #141417; border: 1px solid var(--border); color: var(--text);
@@ -221,7 +223,7 @@
   <h1>
     <span class="title-left">
       <span>✂️ <span class="accent">YouTube</span> Visual Cutter</span>
-      <span class="version-badge" title="Версия сборки HTML">v2026.11.28-22:12</span>
+      <span class="version-badge" title="Версия сборки HTML">v2026.11.28-22:32</span>
       <span class="mode-switch" title="Переключение справочников авторов и тегов">
         <button type="button" class="mode-btn active-massage" id="btnModeMassage" onclick="setDomain('massage')">💆 Массаж</button>
         <button type="button" class="mode-btn" id="btnModeFitness" onclick="setDomain('fitness')">🏋️ Фитнес</button>
@@ -414,10 +416,11 @@
         </div>
       </div>
 
-      <div class="grid-3" style="margin-top: 14px;">
+      <div class="grid-4" style="margin-top: 14px;">
         <label class="checkbox-row"><input type="checkbox" id="removeAudio"> Убрать звук (-an)</label>
-        <label class="checkbox-row"><input type="checkbox" id="mergeAll"> Склеить всё в 1 файл (_merged.mp4)</label>
-        <label class="checkbox-row"><input type="checkbox" id="deleteFull"> Удалить исходник _full после нарезки</label>
+        <label class="checkbox-row" title="Замедляет нарезку (включает перекодирование)"><input type="checkbox" id="useLoudnorm"> Выровнять громкость</label>
+        <label class="checkbox-row"><input type="checkbox" id="mergeAll"> Склеить в 1 файл (_merged)</label>
+        <label class="checkbox-row"><input type="checkbox" id="deleteFull"> Удалить _full после нарезки</label>
       </div>
 
       <div class="cloud-box">
@@ -453,7 +456,7 @@
 </div>
 
 <script>
-  const APP_VERSION = 'v2026.11.28-22:12';
+  const APP_VERSION = 'v2026.11.28-22:32';
   const RECENT_INDEX_KEY = 'yt_cutter_recent_vids';
   const PREFS_KEY = 'yt_slider_cutter_prefs_v2';
   const DICTS_KEY = 'yt_cutter_dictionaries_v1';
@@ -1497,6 +1500,7 @@
       subLangs: document.getElementById('subLangs').value,
       ytdlpCmd: document.getElementById('ytdlpCmd').value,
       removeAudio: document.getElementById('removeAudio').checked,
+      useLoudnorm: document.getElementById('useLoudnorm').checked,
       mergeAll: document.getElementById('mergeAll').checked,
       deleteFull: document.getElementById('deleteFull').checked,
       jsonbinId: document.getElementById('jsonbinId').value,
@@ -1524,6 +1528,7 @@
       if (prefs.subLangs !== undefined) document.getElementById('subLangs').value = prefs.subLangs;
       if (prefs.ytdlpCmd !== undefined) document.getElementById('ytdlpCmd').value = prefs.ytdlpCmd;
       if (prefs.removeAudio !== undefined) document.getElementById('removeAudio').checked = prefs.removeAudio;
+      if (prefs.useLoudnorm !== undefined) document.getElementById('useLoudnorm').checked = prefs.useLoudnorm;
       if (prefs.mergeAll !== undefined) document.getElementById('mergeAll').checked = prefs.mergeAll;
       if (prefs.deleteFull !== undefined) document.getElementById('deleteFull').checked = prefs.deleteFull;
       if (prefs.jsonbinId !== undefined) document.getElementById('jsonbinId').value = prefs.jsonbinId;
@@ -1563,6 +1568,7 @@
     const speed = parseFloat(document.getElementById('speedInput').value) || 1;
     const pts = (1 / speed).toFixed(4);
     const removeAudio = document.getElementById('removeAudio').checked;
+    const useLoudnorm = document.getElementById('useLoudnorm').checked;
     const subMode = document.getElementById('subMode').value;
     const subLangs = document.getElementById('subLangs').value.trim() || 'de.*,en.*,es.*,ru.*';
     const ytdlpCmd = document.getElementById('ytdlpCmd').value.trim() || 'python -m yt_dlp';
@@ -1591,54 +1597,48 @@
     }
 
     const createdFiles = [];
+    const needsReencode = (speed !== 1) || useLoudnorm;
 
-  activeItems.forEach(({ seg, origIdx }) => {
-  const t1 = fmtTime(seg.start);
-  const t2 = fmtTime(seg.end);
-  const fileName = buildClipFilename(seg, origIdx);
-  const outMp4 = `$dir\\${fileName}`;
-  createdFiles.push(fileName);
+    activeItems.forEach(({ seg, origIdx }) => {
+      const t1 = fmtTime(seg.start);
+      const t2 = fmtTime(seg.end);
+      const fileName = buildClipFilename(seg, origIdx);
+      const outMp4 = `$dir\\${fileName}`;
+      createdFiles.push(fileName);
 
-  ps += `Write-Host "Cutting ${fileName} (${t1} -> ${t2})..." -ForegroundColor Green\n`;
+      ps += `Write-Host "Cutting ${fileName} (${t1} -> ${t2})..." -ForegroundColor Green\n`;
 
-  // Проверяем, требуется ли перекодирование видео/аудио
-  // (если у вас есть чекбокс нормализации, добавьте его проверку: const useLoudnorm = ...;)
-  const useLoudnorm = false; // поставьте true или привяжите к чекбоксу в интерфейсе
-  const needsReencode = (speed !== 1) || useLoudnorm;
+      if (!needsReencode) {
+        const audioCopyArg = removeAudio ? '-an' : '-c:a copy';
+        ps += `ffmpeg -hide_banner -loglevel warning -ss ${t1} -to ${t2} -i $full -c:v copy ${audioCopyArg} -avoid_negative_ts make_zero -y "${outMp4}"\n`;
+      } else {
+        const normFilter = 'loudnorm=I=-14:TP=-1.5:LRA=11';
+        const tempoBase = speed < 0.5
+          ? `atempo=0.5,atempo=${(speed * 2).toFixed(2)}`
+          : `atempo=${speed}`;
 
-  if (!needsReencode) {
-    // МГНОВЕННАЯ НАРЕЗКА БЕЗ ПЕРЕКОДИРОВАНИЯ (1-2 сек)
-    const audioCopyArg = removeAudio ? '-an' : '-c:a copy';
-    ps += `ffmpeg -hide_banner -loglevel warning -ss ${t1} -to ${t2} -i $full -c:v copy ${audioCopyArg} -avoid_negative_ts make_zero -y "${outMp4}"\n`;
-  } else {
-    // ПЕРЕКОДИРОВАНИЕ (только при изменении скорости или нормализации громкости)
-    const normFilter = 'loudnorm=I=-14:TP=-1.5:LRA=11';
-    const tempoBase = speed < 0.5
-      ? `atempo=0.5,atempo=${(speed * 2).toFixed(2)}`
-      : `atempo=${speed}`;
+        let aFilters = [];
+        if (speed !== 1) aFilters.push(tempoBase);
+        if (useLoudnorm) aFilters.push(normFilter);
 
-    let aFilters = [];
-    if (speed !== 1) aFilters.push(tempoBase);
-    if (useLoudnorm) aFilters.push(normFilter);
+        const audioArgs = removeAudio
+          ? '-an'
+          : (aFilters.length > 0 ? `-filter:a "${aFilters.join(',')}" -c:a aac -b:a 192k` : '-c:a copy');
 
-    const audioArgs = removeAudio
-      ? '-an'
-      : (aFilters.length > 0 ? `-filter:a "${aFilters.join(',')}" -c:a aac -b:a 192k` : '-c:a copy');
+        const vfFilter = speed === 1 ? '' : `-filter:v "setpts=${pts}*PTS" `;
+        ps += `ffmpeg -hide_banner -loglevel warning -ss ${t1} -to ${t2} -i $full ${vfFilter}-c:v libx264 -crf 18 -preset veryfast -pix_fmt yuv420p ${audioArgs} -y "${outMp4}"\n`;
+      }
+    });
 
-    const vfFilter = speed === 1 ? '' : `-filter:v "setpts=${pts}*PTS" `;
-    // Используем -preset ultrafast или veryfast вместо fast для ускорения в 2-3 раза
-    ps += `ffmpeg -hide_banner -loglevel warning -ss ${t1} -to ${t2} -i $full ${vfFilter}-c:v libx264 -crf 18 -preset veryfast -pix_fmt yuv420p ${audioArgs} -y "${outMp4}"\n`;
-  }
-});
+    if (mergeAll && createdFiles.length > 1) {
+      ps += `\nWrite-Host "Merging all segments..." -ForegroundColor Cyan\n`;
+      ps += `$listFile = "$dir\\_concat.txt"\n`;
+      const lines = createdFiles.map(f => `file '${f}'`).join('`n');
+      ps += `Set-Content -Path $listFile -Value "${lines}" -Encoding UTF8\n`;
+      ps += `ffmpeg -hide_banner -loglevel warning -f concat -safe 0 -i $listFile -c copy -y "$dir\\${author}-${sub}_merged.mp4"\n`;
+      ps += `Remove-Item $listFile -Force\n`;
+    }
 
-if (mergeAll && createdFiles.length > 1) {
-  ps += `\nWrite-Host "Merging all segments..." -ForegroundColor Cyan\n`;
-  ps += `$listFile = "$dir\\_concat.txt"\n`;
-  const lines = createdFiles.map(f => `file '${f}'`).join('`n');
-  ps += `Set-Content -Path $listFile -Value "${lines}" -Encoding UTF8\n`;
-  ps += `ffmpeg -hide_banner -loglevel warning -f concat -safe 0 -i $listFile -c copy -y "$dir\\${author}-${sub}_merged.mp4"\n`;
-  ps += `Remove-Item $listFile -Force\n`;
-}
     if (deleteFull) {
       ps += `\nRemove-Item "$dir\\_full.mp4" -Force -ErrorAction SilentlyContinue\n`;
     }
@@ -1685,7 +1685,7 @@ if (mergeAll && createdFiles.length > 1) {
     loadPrefs();
     renderRecentDropdown();
     updatePathPreview();
-    ['baseDir', 'speedInput', 'subMode', 'subLangs', 'ytdlpCmd', 'removeAudio', 'mergeAll', 'deleteFull', 'jsonbinId', 'jsonbinKey', 'cloudAutoPush']
+    ['baseDir', 'speedInput', 'subMode', 'subLangs', 'ytdlpCmd', 'removeAudio', 'useLoudnorm', 'mergeAll', 'deleteFull', 'jsonbinId', 'jsonbinKey', 'cloudAutoPush']
       .forEach(id => {
         const el = document.getElementById(id);
         el.addEventListener('input', () => {
